@@ -61,8 +61,9 @@ function SubmissionForm({ contest, submission, closed, clockReady, onSaved, team
 }) {
   const { user, profile } = useAuth();
   const { showError, showSuccess } = useAlert();
-  const [name, setName] = useState(preview?'':team?.name || submission?.participant_name || profile?.full_name || '');
-  const [studentId, setStudentId] = useState(preview?'':initialContestStudentNumber(submission?.student_id,profile?.student_id));
+  const isTeamContest = contest.participation_mode === 'team';
+  const [name, setName] = useState(() => preview || isTeamContest ? '' : submission?.participant_name || profile?.full_name || '');
+  const [studentId, setStudentId] = useState(() => preview || isTeamContest ? '' : initialContestStudentNumber(submission?.student_id, profile?.student_id));
   const [shareStudentNumber,setShareStudentNumber]=useState(false);
   const [answers, setAnswers] = useState<ContestAnswers>(submission?.answers || {});
   const [files, setFiles] = useState<Record<string, File>>({});
@@ -74,9 +75,11 @@ function SubmissionForm({ contest, submission, closed, clockReady, onSaved, team
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (preview || !user || submitting.current || closed || pending || !clockReady) return;
-    if(contest.participation_mode==='team'&&!team)return showError('팀에 참가한 뒤 공동 제출물을 등록해 주세요.');
-    if (!name.trim()) return showError('제출자 이름이나 팀 이름을 입력해 주세요.');
-    if(!canShareContestStudentNumber(studentId,shareStudentNumber,!!team))return showError('학번을 주최자에게 전달하는 데 동의하거나 학번을 지워주세요.');
+    if (isTeamContest && !team) return showError('팀 참가가 확정되면 제출할 수 있어요.');
+    if (!isTeamContest && !name.trim()) return showError('제출자 이름을 입력해 주세요.');
+    if (!isTeamContest && !canShareContestStudentNumber(studentId, shareStudentNumber, false)) {
+      return showError('학번을 주최자에게 전달하는 데 동의하거나 학번을 지워 주세요.');
+    }
     const validation = validateAnswers(contest.fields, answers, files);
     if (validation) return showError(validation);
     submitting.current = true;
@@ -103,11 +106,19 @@ function SubmissionForm({ contest, submission, closed, clockReady, onSaved, team
         nextAnswers[field.id] = { path, name: file.name, size: file.size };
       }
       setProgress('제출 내용 저장 중…');
-      const payload={participant_name:team?.name||name.trim(),student_id:team?(scopedProfilesEnabled()?submission?.student_id||'':''):String(studentId).trim(),...(scopedProfilesEnabled()?{student_id_consent:team?!!submission?.student_id_consent:!!studentId.trim()&&shareStudentNumber}:{}),answers:nextAnswers};
-      const query=team
-       ?submission?supabase.from('contest_submissions').update(payload).eq('contest_id',contest.id).eq('team_id',team.id).eq('user_id',submission.user_id)
-        :supabase.from('contest_submissions').insert({...payload,contest_id:contest.id,user_id:user.id,team_id:team.id})
-       :supabase.from('contest_submissions').upsert({...payload,contest_id:contest.id,user_id:user.id},{onConflict:'contest_id,user_id'});
+      const query = team
+        ? submission
+          ? supabase.from('contest_submissions').update({ participant_name: team.name, answers: nextAnswers })
+            .eq('contest_id', contest.id).eq('team_id', team.id)
+          : supabase.from('contest_submissions').insert({
+            contest_id: contest.id, team_id: team.id, user_id: user.id,
+            participant_name: team.name, student_id: '', answers: nextAnswers,
+          })
+        : supabase.from('contest_submissions').upsert({
+          contest_id: contest.id, user_id: user.id, participant_name: name.trim(),
+          student_id: studentId.trim(), answers: nextAnswers,
+          ...(scopedProfilesEnabled() ? { student_id_consent: !!studentId.trim() && shareStudentNumber } : {}),
+        }, { onConflict: 'contest_id,user_id' });
       const {data,error}=await query.select('*').single();
       if (error) throw error;
       // Each submission is committed atomically. Failed cleanup cannot remove referenced files under RLS.
@@ -128,17 +139,20 @@ function SubmissionForm({ contest, submission, closed, clockReady, onSaved, team
   return (
     <form onSubmit={submit} className="space-y-5">
       {pending&&<p role="status" className="rounded-2xl border bg-muted/40 p-4 text-sm">제출 시작 전이에요. {formatContestDate(contest.starts_at||null)}부터 제출할 수 있어요.</p>}
-      {team&&<div role="status" className="rounded-2xl border bg-primary/5 p-4 text-sm"><strong>{team.name} · 팀 공동 제출</strong><p className="mt-2 text-muted-foreground">팀원 모두 같은 제출물과 파일을 보고 수정할 수 있어요. 마지막으로 제출한 내용이 팀의 최종 제출물이에요.</p></div>}
+      {isTeamContest && <section className="contest-panel space-y-2">
+        <h2 className="flex items-center gap-2 font-bold"><Users className="size-4" aria-hidden="true" />{team ? team.name : '팀 제출'}</h2>
+        <p className="text-sm text-muted-foreground">팀당 한 건을 제출해요. 마감 전까지 확정된 팀원이 함께 수정할 수 있어요.</p>
+      </section>}
       {submission && <div role="status" className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4"><p className="flex items-center gap-2 font-bold text-emerald-600 dark:text-emerald-400"><CheckCircle2 className="size-5" />제출 완료</p><p className="mt-1 text-xs text-muted-foreground">마지막 제출: {formatContestDate(submission.submitted_at)}</p><p className="mt-2 text-sm">마감 전까지 내용을 수정할 수 있어요. 수정한 내용은 다시 제출해야 저장돼요.</p></div>}
       <fieldset disabled={preview || closed || pending || busy || !clockReady} className="space-y-5">
-        <section className="contest-panel">
+        {!isTeamContest && <section className="contest-panel">
           <div className="contest-panel-heading"><span className="contest-step"><Users className="size-4" /></span><div><h2 className="font-bold">참가자 정보</h2><p className="mt-1 text-xs text-muted-foreground">제출물을 확인할 수 있도록 알려주세요.</p></div></div>
           <div className="grid gap-4 sm:grid-cols-2">
-          <label className="space-y-2 text-sm font-bold"><span>제출자 이름 / 팀명 <span className="text-destructive">*</span></span><Input readOnly={!!team} required maxLength={100} value={name} onChange={e => setName(e.target.value)} /></label>
-          {!team&&<label className="space-y-2 text-sm font-bold"><span>학번 (선택)</span><Input maxLength={30} value={studentId} onChange={e => {setStudentId(e.target.value);setShareStudentNumber(false)}} />{scopedProfilesEnabled()&&<small className="block text-xs font-normal text-muted-foreground">학번 없이도 제출할 수 있어요. 다른 학교의 계정 학번은 자동으로 가져오지 않아요.</small>}</label>}
-          {scopedProfilesEnabled()&&!team&&studentId.trim()&&<label className="flex items-start gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={shareStudentNumber} onChange={e=>setShareStudentNumber(e.target.checked)}/><span>입력한 학번을 이 대회 주최자·확정 팀원에게 제출 정보로 전달하는 데 동의해요. 원하지 않으면 학번을 지워주세요.</span></label>}
+          <label className="space-y-2 text-sm font-bold"><span>제출자 이름 <span className="text-destructive">*</span></span><Input required maxLength={100} value={name} onChange={e => setName(e.target.value)} /></label>
+          <label className="space-y-2 text-sm font-bold"><span>학번 (선택)</span><Input maxLength={30} value={studentId} onChange={e => {setStudentId(e.target.value);setShareStudentNumber(false)}} />{scopedProfilesEnabled()&&<small className="block text-xs font-normal text-muted-foreground">학번 없이도 제출할 수 있어요. 다른 학교의 계정 학번은 자동으로 가져오지 않아요.</small>}</label>
+          {scopedProfilesEnabled()&&studentId.trim()&&<label className="flex items-start gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={shareStudentNumber} onChange={e=>setShareStudentNumber(e.target.checked)}/><span>입력한 학번을 이 대회 주최자에게 전달하는 데 동의해요. 원하지 않으면 학번을 지워 주세요.</span></label>}
           </div>
-        </section>
+        </section>}
         {contest.fields.map((field, index) => {
           const value = answers[field.id];
           return <section key={field.id} className="contest-field-card space-y-4">
@@ -165,8 +179,8 @@ function SubmissionForm({ contest, submission, closed, clockReady, onSaved, team
             </div>}
           </section>;
         })}
-        <p className="text-xs text-muted-foreground">{team?'팀당 한 건을 제출해요. 참가와 팀 구성이 확정되면 팀원과 공동 제출물을 수정할 수 있어요.':'계정당 한 건을 제출해요. 다시 제출하면 기존 내용이 바뀌어요.'}</p>
-        <Button type="submit" size="lg" className="w-full"><Send />{preview?'참가자 화면 미리보기':busy ? progress || '제출 중…' : closed ? '제출이 마감됐어요' : pending?'아직 제출 시작 전이에요':!clockReady ? '서버 시각 확인 중…' : submission ? '수정 내용 다시 제출하기' : '작품 제출하기'}</Button>
+        {!isTeamContest && <p className="text-xs text-muted-foreground">계정당 한 건을 제출해요. 다시 제출하면 기존 내용이 바뀌어요.</p>}
+        <Button type="submit" size="lg" className="w-full"><Send />{preview?'참가자 화면 미리보기':busy ? progress || '제출 중…' : closed ? '제출이 마감됐어요' : pending?'아직 제출 시작 전이에요':!clockReady ? '서버 시각 확인 중…' : submission ? '수정 내용 다시 제출하기' : team ? '팀으로 제출하기' : '작품 제출하기'}</Button>
       </fieldset>
       {submission && <section className="space-y-3"><h2 className="font-bold">저장된 제출 파일</h2>{Object.values(submission.answers).filter((value): value is SubmittedFile => typeof value === 'object').map(file => <div key={file.path}><FileDownload file={file} /></div>)}</section>}
     </form>
@@ -317,7 +331,7 @@ function ContestSession({managementRoute}:{managementRoute:boolean}) {
     {contest.description&&<ScrollSection className="contest-panel" title="대회 소개"><ContestMarkdown>{contest.description}</ContestMarkdown></ScrollSection>}
     <div className="contest-detail-layout"><aside className="contest-summary space-y-4"><ScrollSection><ContestClock startsAt={contest.starts_at||null} endsAt={contest.ends_at} isOpen={contest.is_open} now={now} syncError={syncError}/></ScrollSection><section className="contest-panel"><h2 className="mb-4 text-sm font-bold">제출 항목 안내</h2><ul className="space-y-4">{contest.fields.map(field=><li key={field.id} className="min-w-0"><p className="break-words text-sm font-semibold">{field.label} · {field.required?'필수':'선택'}</p><p className="mt-1 break-words text-xs text-muted-foreground">{FIELD_LABELS[field.type]}{field.type==='file'?` · ${field.extensions||'모든 형식'} · ${field.max_size_mb}MB`:''}</p></li>)}</ul></section></aside>
     <div className="contest-detail-main space-y-7"><div id="contest-participation" className="scroll-mt-24"><EventHub view={preview?'preview':'participant'} now={now} contest={contest} isHost={isHost} isOwner={isOwner} canManage={canManage} onContestUpdated={setContest}/></div>
-      {!preview&&contest.participation_mode==='team'&&(!ownTeam||!teamSubmissionReady)?<section className="contest-panel text-sm text-muted-foreground">{ownTeam?'본인 참가와 팀 구성 인원이 확정되면 팀 공동 제출물을 작성할 수 있어요.':'팀 참가 신청을 완료하면 팀 공동 제출물을 작성할 수 있어요. 개인 신청자는 마감 후 팀 배정을 기다려 주세요.'}</section>:<SubmissionForm preview={preview} pending={contestSubmissionPhase(contest,now)==='pending'} team={preview?null:ownTeam} key={`${contest.id}-${ownSubmission?.submitted_at||'new'}`} contest={contest} submission={preview?null:ownSubmission} closed={now!==null&&contestClosed(contest,now)} clockReady={now!==null} onSaved={entry=>setSubmissions([entry])}/>}
+      {!preview&&contest.participation_mode==='team'&&(!ownTeam||!teamSubmissionReady)?<section className="contest-panel text-sm text-muted-foreground">{ownTeam?'본인 참가와 팀 구성 인원이 확정되면 팀 공동 제출물을 작성할 수 있어요.':'팀 참가 신청을 완료하면 팀 공동 제출물을 작성할 수 있어요. 개인 신청자는 마감 후 팀 배정을 기다려 주세요.'}</section>:<SubmissionForm preview={preview} pending={contestSubmissionPhase(contest,now)==='pending'} team={preview?null:ownTeam} key={`${contest.id}:${ownTeam?.id||'individual'}:${ownSubmission?.submitted_at||'new'}`} contest={contest} submission={preview?null:ownSubmission} closed={now!==null&&contestClosed(contest,now)} clockReady={now!==null} onSaved={entry=>setSubmissions([entry])}/>}
       <ContestAwards view={preview?'preview':'participant'} contestId={contest.id} submissionOwnerId={preview?null:ownSubmission?.user_id||null}/>
     </div></div>
   </div>;
