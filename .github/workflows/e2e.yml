@@ -33,6 +33,7 @@ jobs:
         run: |
           node tests/polls-editor-atomic.browser.mts
           node tests/polls-response-atomic.browser.mts
+          node tests/contests/team-submission.browser.mts
           node tests/polls-read-recovery.browser.mts
           node tests/polls-mutation-ack.browser.mts
           node tests/materials-uncertain-upload.browser.mts

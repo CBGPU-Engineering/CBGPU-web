@@ -107,7 +107,7 @@ try{for(const frame of ['desktop','app']as const)for(const theme of ['light','da
  await participantPage.getByRole('heading',{name:'가상 개인 참가 대회',exact:true}).waitFor({timeout:15000});
  // Participant submission and registration remain real product components.
  await participantPage.locator('#answer-idea').waitFor();
- await participantPage.getByLabel('참가자 이름',{exact:true}).waitFor();
+ await participantPage.getByLabel(/제출자 이름/).waitFor();
  await participantPage.getByRole('button',{name:'작품 제출하기',exact:true}).waitFor();assert.equal(await participantPage.getByRole('button',{name:'작품 제출하기',exact:true}).isEnabled(),true);assert.equal(await participantPage.getByRole('button',{name:'참가 신청하기',exact:true}).isEnabled(),true);
  assert.equal(await participantPage.getByRole('button',{name:/소개와 배너 저장|팀 설정 저장|투표 설정 저장/}).count(),0);
  await participantPage.goto(origin+'/contests/'+teamId+'/manage',{waitUntil:'domcontentloaded'});
