@@ -65,7 +65,7 @@
     "postcss-selector-parser": "7.2.1",
     "tailwindcss": "^4",
     "typescript": "^5",
-    "ws": "8.22.0"
+    "ws": "^8.23.1"
   },
   "engines": {
     "node": ">=22.18"
