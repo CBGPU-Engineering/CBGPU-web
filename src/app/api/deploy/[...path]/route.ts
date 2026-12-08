@@ -20,7 +20,7 @@ function invalidEngine(env:Record<string,string>,previous?:Record<string,string>
  if(env.CBGPU_DEPLOY_ENGINE&&env.CBGPU_DEPLOY_ENGINE!=='compose')return '지원하지 않는 배포 방식이에요. 배포 방식을 다시 선택해 주세요.';
  if(env.CBGPU_RUNTIME_PRESET&&!['node22','node20','node18','python312','python311','python39','java21','java17','go1','dotnet10'].includes(env.CBGPU_RUNTIME_PRESET))return '런타임 설정을 확인해 주세요.';
  if(env.CBGPU_DEPLOY_ENGINE==='compose'){
-  const storage=Number(env.CBGPU_STORAGE_GB||40);if(!Number.isInteger(storage)||storage<40||storage>200)return '영구 저장공간은 40~200GB로 설정해 주세요.';
+  const storage=Number(env.CBGPU_STORAGE_GB||40);if(!Number.isInteger(storage)||storage<40||storage>1024)return '영구 저장공간은 40~1024GB로 설정해 주세요.';
   const file=env.CBGPU_COMPOSE_FILE||'';if(file&&(file.length>200||file.startsWith('/')||file.includes('\\')||file.split('/').includes('..')||/[\0\r\n]/.test(file)))return 'Compose 파일 경로를 확인해 주세요.';
   if(env.CBGPU_GATEWAY_SERVICE&&!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,99}$/.test(env.CBGPU_GATEWAY_SERVICE))return '게이트웨이 서비스 이름을 확인해 주세요.';
  }return null;
