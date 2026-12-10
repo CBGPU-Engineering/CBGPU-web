@@ -19,5 +19,7 @@ class FrontendServer extends http.Server{
  }
 }
 const server=new FrontendServer((request,response)=>{void handle(request,response)});
+// Must outlive cloudflared's idle keep-alive (90s) or reused sockets get reset (502/stalls); headersTimeout must exceed it.
+server.keepAliveTimeout=120_000;server.headersTimeout=125_000;
 server.listen(port,host,()=>console.log(JSON.stringify({service:'cbgpu-web',event:'ready'})));
 let closing=false;async function stop(){if(closing)return;closing=true;server.close();await app.close();process.exit(0)}process.on('SIGTERM',()=>{void stop()});process.on('SIGINT',()=>{void stop()});
