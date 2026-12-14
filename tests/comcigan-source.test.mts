@@ -58,3 +58,13 @@ test('finds the grid data when the renderer uses renamed variables passed to baS
  assert.throws(()=>extractComciganFields(wrap(render.replace(/baSplit\([^)]*\)/,'other(x)'),77)));
  assert.throws(()=>extractComciganFields(wrap(render.replace('baSplit(eXF6,E6WU,','baSplit(eXF6,eXF6,'),77)),'identical base and daily is rejected');
 });
+
+test('field extraction stays linear on very long identifier runs (regression: event loop froze for minutes)',()=>{
+ const render="function GOW774(자료,학년,반){for(var 교시=1;교시<=8;교시++){for(var 요일=1;요일<6;요일++){E6WU=Cak7(자료.NMZ366[학년][반][요일][교시]);eXF6=Cak7(자료.ODS294[학년][반][요일][교시]);var m3=자료.XPG111[학년][반][요일][교시];var ma=baSplit(eXF6,E6WU,자료.변경알림);성명=Q성명(자료.JXC344[th]);과목명=Q과목명(자료.TOX181[sb]);}}}";
+ // a long base64-like blob has no `=` after the run, so an unanchored `([\w$]+)\s*=` retries from every offset: O(n^2)
+ const blob='A1b2'.repeat(60_000);
+ const started=Date.now();
+ const fields=extractComciganFields(wrap(blob+';'+render,77));
+ assert.deepEqual(fields,{base:'NMZ366',daily:'ODS294',teachers:'JXC344',subjects:'TOX181'});
+ assert.ok(Date.now()-started<3000,'field extraction took '+(Date.now()-started)+'ms');
+});

@@ -72,7 +72,8 @@ export function extractComciganFields(html: string) {
   const gridFields=()=>{
     if(grid)return grid;
     const byVariable=new Map<string,string>();
-    for(const m of source.matchAll(new RegExp('([\\w$]+)\\s*=\\s*[\\w$]+\\(\\s*자료\\.'+viewerField+'\\[학년\\]\\[반\\]\\[요일\\]\\[교시\\]\\s*\\)','g')))byVariable.set(m[1],m[2]);
+    // Anchored + bounded: an unanchored `([\w$]+)` here is quadratic on long identifier/base64 runs and froze the event loop for minutes.
+    for(const m of source.matchAll(new RegExp('(?<![\\w$])([\\w$]{1,64})\\s*=\\s*[\\w$]{1,64}\\(\\s*자료\\.'+viewerField+'\\[학년\\]\\[반\\]\\[요일\\]\\[교시\\]\\s*\\)','g')))byVariable.set(m[1],m[2]);
     const call=source.match(/baSplit\(\s*([\w$]+)\s*,\s*([\w$]+)\s*,/);
     const daily=call&&byVariable.get(call[1]),base=call&&byVariable.get(call[2]);
     return grid=daily&&base&&daily!==base?{base,daily}:{base:'',daily:''};
