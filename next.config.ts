@@ -25,10 +25,11 @@ const nextConfig: NextConfig = {
   async rewrites() {
     if(process.env.CBGPU_DEMO==='1')return []; 
     // Only public Supabase APIs are routed; Studio and Postgres stay private.
-    return [{source:'/api/files/materials/:id/content',destination:'/api/ai-native-files/:id'}, {source:'/api/files/:path*',destination:'http://127.0.0.1:8421/:path*'}, { source: '/backend/functions/v1/contact', destination: '/api/contact' }, ...['auth', 'rest', 'storage', 'realtime', 'functions'].map(service => ({
+    // beforeFiles so it wins over an older APK left in public/downloads.
+    return {beforeFiles:[{source:'/downloads/cbgpu.apk',destination:'/api/app-download'}], fallback:[], afterFiles:[{source:'/api/files/materials/:id/content',destination:'/api/ai-native-files/:id'}, {source:'/api/files/:path*',destination:'http://127.0.0.1:8421/:path*'}, { source: '/backend/functions/v1/contact', destination: '/api/contact' }, ...['auth', 'rest', 'storage', 'realtime', 'functions'].map(service => ({
       source: `/backend/${service}/v1/:path*`,
       destination: `http://127.0.0.1:54321/${service}/v1/:path*`,
-    }))];
+    }))]};
   },
   async redirects() {
     return ['www.cbgpu.com', 'cbgpu.airhood.dev'].map(host => ({
