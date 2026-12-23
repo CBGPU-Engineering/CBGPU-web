@@ -1,5 +1,5 @@
 import 'server-only';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { activeAt, type Booking } from './pcRules';
@@ -42,6 +42,27 @@ export async function pcLoad() {
   return (options: Record<string, number>) => ({
     model, keep_alive: '5m', think: model.startsWith('gpt-oss') ? 'low' : false, options: { ...options, num_gpu: 0 },
   });
+}
+
+// Each booking gets one folder for its work. It is deleted when the booking ends or is cancelled.
+const workspaces = () => process.env.CBGPU_PC_WORKSPACES || 'C:\\cbgpu-workspaces';
+const BOOKING_ID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+
+export async function openWorkspace(bookingId: string) {
+  const folder = path.join(/*turbopackIgnore: true*/ workspaces(), bookingId);
+  await mkdir(folder, { recursive: true });
+  return folder;
+}
+
+/** Removes folders whose booking is over. Only folders named like a booking are ever touched. */
+export async function sweepWorkspaces() {
+  const names = await readdir(/*turbopackIgnore: true*/ workspaces()).catch(() => [] as string[]);
+  if (!names.length) return;
+  const live = new Set((await bookings()).map(item => item.id));
+  for (const name of names) {
+    // A program may still hold a file open; the next sweep tries again.
+    if (BOOKING_ID.test(name) && !live.has(name)) await rm(path.join(/*turbopackIgnore: true*/ workspaces(), name), { recursive: true, force: true }).catch(() => {});
+  }
 }
 
 let unloadedFor = '';

@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { AiFailure } from '@/lib/aiServer';
 import { builderOwner } from '@/lib/builderAuth';
 import { refusal } from '@/lib/pcRules';
-import { bookings, changeBookings } from '@/lib/pcStore';
+import { bookings, changeBookings, sweepWorkspaces } from '@/lib/pcStore';
 import { WindowRateLimiter } from '@/lib/requestSecurity';
 
 export const runtime = 'nodejs';
@@ -50,6 +50,7 @@ export async function DELETE(request: NextRequest) {
   return handle(request, async owner => {
     const id = request.nextUrl.searchParams.get('id');
     await changeBookings(list => ({ list: list.filter(item => !(item.id === id && item.owner === owner)), result: null }));
+    await sweepWorkspaces();
     return reply(200, {});
   });
 }

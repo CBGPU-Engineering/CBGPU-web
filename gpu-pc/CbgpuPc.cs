@@ -22,12 +22,17 @@ class CbgpuPc : Form
     readonly Timer clock = new Timer();
     DateTime end;
     bool unlocked, warned;
+    string workspace = "";
 
     [STAThread]
     static void Main(string[] args)
     {
         Application.EnableVisualStyles();
-        Application.Run(new CbgpuPc(Array.IndexOf(args, "--test") >= 0));
+        CbgpuPc form = new CbgpuPc(Array.IndexOf(args, "--test") >= 0);
+        // Test mode only: --code types the booking number, --shot saves a picture of the window.
+        int typed = Array.IndexOf(args, "--code"), saved = Array.IndexOf(args, "--shot");
+        if (form.test && typed >= 0) form.Shown += delegate { form.code.Text = args[typed + 1]; form.Unlock(); if (saved >= 0) form.Snapshot(args[saved + 1]); };
+        Application.Run(form);
     }
 
     CbgpuPc(bool testMode)
@@ -87,6 +92,7 @@ class CbgpuPc : Form
                 web.Headers[HttpRequestHeader.ContentType] = "application/json";
                 Dictionary<string, object> answer = Json(web.UploadString(Agent, "{\"code\":\"" + Digits(code.Text) + "\"}"));
                 end = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(Convert.ToDouble(answer["end"]));
+                workspace = (string)answer["workspace"];
                 Open((System.Collections.ArrayList)answer["apps"]);
             }
         }
@@ -97,6 +103,17 @@ class CbgpuPc : Form
                 using (StreamReader reader = new StreamReader(error.Response.GetResponseStream(), Encoding.UTF8))
                     try { message = (string)Json(reader.ReadToEnd())["message"]; } catch (Exception) { }
             status.Text = message;
+        }
+    }
+
+    void Snapshot(string path)
+    {
+        PerformLayout();
+        Application.DoEvents();
+        using (Bitmap picture = new Bitmap(ClientSize.Width, ClientSize.Height))
+        {
+            DrawToBitmap(picture, new Rectangle(Point.Empty, ClientSize));
+            picture.Save(path, System.Drawing.Imaging.ImageFormat.Png);
         }
     }
 
@@ -123,7 +140,9 @@ class CbgpuPc : Form
             button.ForeColor = Color.Black;
             button.Padding = new Padding(16, 12, 16, 12);
             System.Collections.ArrayList paths = (System.Collections.ArrayList)app["launch"];
-            button.Click += delegate { Start(paths); };
+            // The editor opens straight into the booking folder.
+            string argument = id == "vscode" ? "\"" + workspace + "\"" : "";
+            button.Click += delegate { Start(paths, argument); };
             apps.Controls.Add(button);
         }
         unlocked = true;
@@ -134,13 +153,13 @@ class CbgpuPc : Form
         Tick();
     }
 
-    void Start(System.Collections.ArrayList candidates)
+    void Start(System.Collections.ArrayList candidates, string argument)
     {
         foreach (string candidate in candidates)
         {
             string path = Find(Environment.ExpandEnvironmentVariables(candidate));
             if (path == null) continue;
-            try { Process.Start(new ProcessStartInfo(path) { WorkingDirectory = Path.GetDirectoryName(path) }); return; }
+            try { Process.Start(new ProcessStartInfo(path, argument) { WorkingDirectory = Path.GetDirectoryName(path) }); return; }
             catch (Exception) { break; }
         }
         status.Text = "프로그램을 열지 못했어요. 관리자에게 설치 상태를 확인해 달라고 해 주세요.";
@@ -172,11 +191,12 @@ class CbgpuPc : Form
             if (test) Close(); else Process.Start("shutdown.exe", "/l /f");
             return;
         }
-        status.Text = string.Format("남은 시간 {0}:{1:00}:{2:00}. 시간이 끝나면 자동으로 로그아웃돼요. 작업은 그 전에 저장해 주세요.", (int)left.TotalHours, left.Minutes, left.Seconds);
+        status.Text = string.Format("남은 시간 {0}:{1:00}:{2:00}. 시간이 끝나면 자동으로 로그아웃돼요. 작업 폴더({3})는 끝나면 지워져요.", (int)left.TotalHours, left.Minutes, left.Seconds, workspace);
         if (!warned && left < TimeSpan.FromMinutes(5))
         {
             warned = true;
-            MessageBox.Show("5분 뒤에 로그아웃돼요. 지금 작업을 저장해 주세요.", "CBGPU", MessageBoxButtons.OK, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button1, MessageBoxOptions.ServiceNotification);
+            // A modal box would stall the automated test, whose bookings are shorter than this.
+            if (!test) MessageBox.Show("5분 뒤에 로그아웃되고 작업 폴더가 지워져요. 남길 파일을 지금 옮겨 주세요.", "CBGPU", MessageBoxButtons.OK, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button1, MessageBoxOptions.ServiceNotification);
         }
     }
 }

@@ -1,7 +1,7 @@
 // For the lock screen and guard on the GPU computer itself. Never answers through the tunnel.
 import { NextRequest, NextResponse } from 'next/server';
 import { activeAt } from '@/lib/pcRules';
-import { bookings, freeGpu } from '@/lib/pcStore';
+import { bookings, freeGpu, openWorkspace, sweepWorkspaces } from '@/lib/pcStore';
 import { WindowRateLimiter } from '@/lib/requestSecurity';
 
 export const runtime = 'nodejs';
@@ -12,6 +12,7 @@ const local = (request: NextRequest) => !request.headers.get('cf-connecting-ip')
 
 export async function GET(request: NextRequest) {
   if (!local(request)) return reply(404, {});
+  await sweepWorkspaces();
   const active = activeAt(await bookings(), Date.now());
   if (active) await freeGpu(active.id);
   return reply(200, { active: active && { id: active.id, end: active.end, apps: active.apps } });
@@ -24,5 +25,5 @@ export async function POST(request: NextRequest) {
   const active = activeAt(await bookings(), Date.now());
   if (!active || body?.code !== active.code) return reply(403, { message: '지금 시간의 예약 번호가 아니에요.' });
   await freeGpu(active.id);
-  return reply(200, { id: active.id, end: active.end, apps: active.apps });
+  return reply(200, { id: active.id, end: active.end, apps: active.apps, workspace: await openWorkspace(active.id) });
 }

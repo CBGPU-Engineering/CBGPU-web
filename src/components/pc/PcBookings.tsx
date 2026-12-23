@@ -49,6 +49,7 @@ export default function PcBookings() {
       <header>
         <h1 className="text-2xl font-black">GPU 컴퓨터 예약</h1>
         <p className="text-sm text-muted-foreground">예약한 시간에 컴퓨터 화면에 예약 번호를 입력하면 고른 프로그램을 쓸 수 있어요. {MAX_DAYS_AHEAD}일 안에서 최대 {MAX_HOURS}시간이에요.</p>
+        <p className="mt-2 text-sm font-bold">예약이 끝나면 작업 폴더의 파일은 모두 지워져요. 남길 파일은 끝나기 전에 옮겨 주세요.</p>
       </header>
 
       <form className={`${card} space-y-3`} onSubmit={event => { event.preventDefault(); void act(() => call('POST', { start: new Date(start).getTime(), hours, apps }), '예약했어요.'); }}>
