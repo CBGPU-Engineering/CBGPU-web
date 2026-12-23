@@ -4,6 +4,7 @@ import { AiFailure } from '@/lib/aiServer';
 import { appUrl } from '@/lib/appHost';
 import { listProjects, readProject, saveProject } from '@/lib/appStore';
 import { builderOwner } from '@/lib/builderAuth';
+import { cleanName, nameProject } from '@/lib/projectName';
 import { readJsonBody, WindowRateLimiter } from '@/lib/requestSecurity';
 
 export const runtime = 'nodejs';
@@ -36,11 +37,15 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   return handle(request, async owner => {
-    const body = await readJsonBody(request, 3_000_000) as { id?: unknown; title?: unknown; history?: unknown; messages?: unknown; published?: { id?: unknown } | null } | null;
+    const body = await readJsonBody(request, 3_000_000) as { id?: unknown; title?: unknown; name?: unknown; history?: unknown; messages?: unknown; published?: { id?: unknown } | null } | null;
     if (!Array.isArray(body?.history) || !Array.isArray(body.messages) || typeof body.title !== 'string') return reply(400, { message: '저장할 내용이 없어요.' });
     const id = typeof body.id === 'string' && ID.test(body.id) ? body.id : undefined;
     const app = typeof body.published?.id === 'string' && ID.test(body.published.id) ? body.published.id : null;
-    const saved = saveProject(owner, id, body.title.slice(0, 80), JSON.stringify({ history: body.history.slice(-5), messages: body.messages.slice(-100), published: body.published ?? null }), app);
-    return saved ? reply(200, { id: saved }) : reply(409, { message: '저장한 작업이 너무 많아요.' });
+    // Named once, after there is something made to name.
+    let name = typeof body.name === 'string' ? cleanName(body.name) : '';
+    const made = body.history.length > 1 ? body.history.at(-1) as { source?: unknown } : null;
+    if (!name && typeof made?.source === 'string') name = await nameProject(body.title, made.source) ?? '';
+    const saved = saveProject(owner, id, name || body.title.slice(0, 80), JSON.stringify({ name, history: body.history.slice(-5), messages: body.messages.slice(-100), published: body.published ?? null }), app);
+    return saved ? reply(200, { id: saved, name }) : reply(409, { message: '저장한 작업이 너무 많아요.' });
   });
 }

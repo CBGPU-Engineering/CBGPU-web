@@ -34,7 +34,7 @@ export default function AppBuilder() {
   const [saveError, setSaveError] = useState('');
   const [current, setCurrent] = useState<string | undefined>(undefined);
   const [listOpen, setListOpen] = useState(false);
-  const work = useRef<{ id?: string }>({});
+  const work = useRef<{ id?: string; name?: string }>({});
   const saving = useRef(Promise.resolve());
   const { source, html, server = '' } = history[history.length - 1];
   const started = messages.length > 0;
@@ -66,8 +66,8 @@ export default function AppBuilder() {
     const title = messages.find(message => message.from === 'me')?.text ?? messages[0].text;
     const mine = work.current;
     saving.current = saving.current.then(async () => {
-      const data = await api('', { id: mine.id, title, history, messages, published });
-      if (data) { mine.id = data.id; if (mine === work.current) setCurrent(data.id); await refresh(); }
+      const data = await api('', { id: mine.id, name: mine.name, title, history, messages, published });
+      if (data) { mine.id = data.id; mine.name = data.name; if (mine === work.current) setCurrent(data.id); await refresh(); }
       setSaveError('');
     }).catch(() => setSaveError('저장하지 못했어요. 필요한 것은 내려받아 주세요.'));
   }, [history, messages, published, api, refresh]);
@@ -85,7 +85,7 @@ export default function AppBuilder() {
       setPublished(data.app.published);
       setMessages([{ from: 'ai', text: `‘${project.title}’ 앱을 열었어요. 바꾸고 싶은 것을 말해 주세요.` }]);
     } else {
-      work.current = { id: project.id };
+      work.current = { id: project.id, name: data.name };
       setCurrent(project.id);
       setHistory(data.history);
       setPublished(data.published);
