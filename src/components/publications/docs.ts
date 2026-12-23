@@ -379,7 +379,13 @@ export const guides:Guide[] = [
   {slug:'ai',title:'CBGPU AI · 만들기와 채팅',description:"말로 앱을 만들고, 학교의 로컬 AI와 대화해요.",category:'research',features:['/ai','/ai/chat'],sections:[
     {title:'만들기',body:'AI 탭에서 만들고 싶은 앱을 설명하면 몇 가지를 물어본 뒤 만들어요. 왼쪽에서 말로 고치고, 배포하기를 누르면 주소가 생겨요. 주소를 아는 사람은 누구나 열고 데이터를 바꿀 수 있어요.'},
     {title:'채팅',body:'AI 탭의 채팅에서 글과 코드를 물어봐요. 대화는 지금 쓰는 브라우저에만 저장되고 다른 기기로 옮겨지지 않아요.'},
+    {title:'배포한 앱 관리',body:'만든 앱은 배포하기를 다시 눌러 새 내용으로 바꿔요. 앱 주소를 아는 사람은 누구나 들어올 수 있으니 개인정보를 넣지 마세요.'},
   ],related:['notes']},
+  {slug:'minecraft',title:'마인크래프트 학교 서버',description:'항상 켜져 있는 Java 서버에 접속해요.',category:'research',features:['/minecraft'],sections:[
+    {title:'접속하기',body:'마인크래프트 화면에서 서버 주소를 복사한 뒤, 게임의 멀티플레이에서 서버 추가에 붙여 넣어요. Java 에디션만 들어올 수 있어요.'},
+    {title:'서버 종류',body:'자바 서버, 모드 서버, 바닐라 서버 세 가지가 있어요. 화면에서 켜져 있는지와 접속한 인원을 볼 수 있어요.'},
+    {title:'주의할 점',body:'주소를 아는 정품 계정은 누구나 들어올 수 있어요. 다른 사람의 건물을 부수지 마세요. 월드는 주기적으로 백업해요.'},
+  ],related:['ai']},
   {
     "slug": "getting-started",
     "title": "처음 시작하기",
