@@ -1,48 +1,48 @@
 <!doctype html><meta charset="utf-8"><title>CBGPU capture</title>
-<body style="font:14px sans-serif"><p id="out">준비 중…</p>
-<script>
+<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}video{position:fixed;left:0;top:0;width:100%;height:100%}</style>
+<video id="remote-video" tabindex="-1" autoplay playsinline muted></video><audio id="remote-audio" muted></audio>
+<script type="module">
+import { AppStreamer, StreamType } from '/library.js';
 const key = new URLSearchParams(location.search).get('key');
-const config = { iceServers: [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }] };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-const log = text => { out.textContent = text; fetch('/log', { method: 'POST', body: 'host: ' + text }); };
-const gathered = pc => new Promise(r => { pc.onicegatheringstatechange = () => pc.iceGatheringState === 'complete' && r(); setTimeout(r, 4000); });
+const video = document.getElementById('remote-video');
+const log = text => fetch('/log', { method: 'POST', body: 'host: ' + text });
 
-async function start() {
-  let stream;
-  try { stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 60, cursor: 'always' }, audio: false }); }
-  catch (error) { return log('capture failed: ' + error.message); }
-  const track = stream.getVideoTracks()[0];
-  track.contentHint = 'motion';
-  log(`capturing "${track.label}" ${track.getSettings().width}x${track.getSettings().height}`);
-  let seen = '', pc;
+// Isaac Sim's own streaming, from this same computer.
+AppStreamer.connect({
+  streamSource: StreamType.DIRECT,
+  streamConfig: {
+    videoElementId: 'remote-video', audioElementId: 'remote-audio', authenticate: false, maxReconnects: 20,
+    signalingServer: '127.0.0.1', signalingPort: 49100, mediaServer: '127.0.0.1',
+    width: 1920, height: 1080, fps: 60, nativeTouchEvents: false,
+    onStart: message => log('isaac stream ' + message.status),
+  },
+}).catch(error => log('isaac stream failed: ' + JSON.stringify(error)));
+video.addEventListener('playing', () => { video.focus(); log(`receiving ${video.videoWidth}x${video.videoHeight}`); });
+
+// Hand the frames to the server, encoded on the graphics card, only while someone is watching.
+const socket = new WebSocket(`ws://127.0.0.1:${location.port}/ws-host?key=${key}`);
+let encoder, reader, wantKey = true;
+const stop = () => { reader?.cancel(); if (encoder && encoder.state !== 'closed') encoder.close(); reader = encoder = null; };
+socket.onmessage = async e => {
+  if (e.data === 'key') { wantKey = true; return; }
+  stop();
+  if (e.data !== 'start') return;
+  while (!video.videoWidth) await new Promise(r => setTimeout(r, 300));
+  const track = video.captureStream().getVideoTracks()[0];
+  const even = n => Math.round(n / 2) * 2, scale = Math.min(1, 1080 / video.videoHeight);
+  encoder = new VideoEncoder({
+    output: chunk => { const data = new Uint8Array(chunk.byteLength + 1); data[0] = chunk.type === 'key' ? 1 : 0; chunk.copyTo(data.subarray(1)); socket.send(data); },
+    error: error => log('encoder: ' + error.message),
+  });
+  encoder.configure({ codec: 'avc1.64002A', width: even(video.videoWidth * scale), height: even(video.videoHeight * scale), bitrate: 8_000_000, framerate: 60, latencyMode: 'realtime', hardwareAcceleration: 'prefer-hardware', avc: { format: 'annexb' } });
+  wantKey = true;
+  const mine = reader = new MediaStreamTrackProcessor({ track }).readable.getReader();
   for (;;) {
-    await sleep(500);
-    const sdp = await (await fetch('/offer?key=' + key)).text();
-    if (!sdp || sdp === seen) continue;
-    seen = sdp;
-    pc?.close();
-    pc = new RTCPeerConnection(config);
-    let queue = [];
-    pc.ondatachannel = e => { e.channel.onmessage = m => queue.push(m.data); e.channel.onclose = () => queue.push('release'); };
-    const current = pc;
-    const flush = setInterval(async () => {
-      if (current.signalingState === 'closed') clearInterval(flush);
-      if (queue.length) { const body = queue.join('\n'); queue = []; await fetch('/input?key=' + key, { method: 'POST', body }); }
-    }, 8);
-    // Start sharp instead of ramping up from a few hundred kbps.
-    await pc.setRemoteDescription({ type: 'offer', sdp: sdp.replace(/(a=fmtp:\d+ .*packetization-mode.*)/g, '$1;x-google-start-bitrate=8000') });
-    const transceiver = pc.getTransceivers()[0];
-    await transceiver.sender.replaceTrack(track);
-    transceiver.direction = 'sendonly';
-    await pc.setLocalDescription(await pc.createAnswer());
-    const params = transceiver.sender.getParameters();
-    params.degradationPreference = 'maintain-framerate';
-    // A 4K window is sent as 1080p: sharper per frame and much less delay.
-    if (params.encodings.length) Object.assign(params.encodings[0], { maxBitrate: 20_000_000, scaleResolutionDownBy: Math.max(1, track.getSettings().height / 1080) });
-    setTimeout(async () => (await current.getStats()).forEach(s => s.type === 'outbound-rtp' && log(`sending ${s.frameWidth}x${s.frameHeight} with ${s.encoderImplementation}, limited by ${s.qualityLimitationReason}`)), 10000);
-    await transceiver.sender.setParameters(params).catch(() => {});
-    await gathered(pc);
-    await fetch('/answer?key=' + key, { method: 'POST', body: pc.localDescription.sdp });
+    const { value: frame, done } = await mine.read().catch(() => ({ done: true }));
+    if (done || mine !== reader) { frame?.close(); return; }
+    if (encoder.encodeQueueSize < 2) { encoder.encode(frame, { keyFrame: wantKey }); wantKey = false; }
+    frame.close();
   }
-}
+};
+socket.onclose = stop;
 </script>
