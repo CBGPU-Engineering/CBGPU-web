@@ -5,7 +5,7 @@ const hostedPolicy = "sandbox allow-scripts allow-forms; default-src 'none'; sty
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Browsers need the GPU computer's address to share the login with it.
-  env: { NEXT_PUBLIC_CBGPU_BUILDER_URL: process.env.CBGPU_BUILDER_URL ?? '' },
+  env: { NEXT_PUBLIC_CBGPU_BUILDER_URL: process.env.CBGPU_BUILDER_URL ?? '', NEXT_PUBLIC_CBGPU_MINECRAFT_URL: process.env.CBGPU_MINECRAFT_URL ?? '' },
   output: process.env.CBGPU_WEB_STANDALONE==='1'?'standalone':undefined,
   experimental: { proxyClientMaxBodySize: '220mb' },
   distDir: process.env.NEXT_BUILD_DIR || '.next',

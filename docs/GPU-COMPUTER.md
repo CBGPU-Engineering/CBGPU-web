@@ -1,7 +1,7 @@
 # 컴퓨터 두 대로 운영하기
 
 - **웹 컴퓨터**: 지금의 cbgpu.com 그대로.
-- **GPU 컴퓨터**: 만들기, 채팅, 배포한 앱, 마인크래프트. 하위 주소 하나(예: `build.cbgpu.com`)를 씁니다.
+- **GPU 컴퓨터**: 만들기, 채팅, 배포한 앱, 마인크래프트. 만들기·채팅은 `ai.cbgpu.com`, 마인크래프트 화면은 `minecraft.cbgpu.com`을 씁니다.
 
 GPU 컴퓨터에도 같은 코드를 빌드해 둡니다. 다른 메뉴를 열면 웹 컴퓨터로 돌아갑니다.
 
@@ -9,7 +9,8 @@ GPU 컴퓨터에도 같은 코드를 빌드해 둡니다. 다른 메뉴를 열�
 
 | 값 | 예 |
 | --- | --- |
-| `CBGPU_BUILDER_URL` | `https://build.cbgpu.com` (빌드할 때도 필요) |
+| `CBGPU_BUILDER_URL` | `https://ai.cbgpu.com` (빌드할 때도 필요) |
+| `CBGPU_MINECRAFT_URL` | `https://minecraft.cbgpu.com` (빌드할 때도 필요, 없으면 위 주소) |
 
 ## GPU 컴퓨터만
 
@@ -22,7 +23,7 @@ GPU 컴퓨터에도 같은 코드를 빌드해 둡니다. 다른 메뉴를 열�
 | `CBGPU_MC=1` | 웹에서 마인크래프트 서버 상태 보기 |
 | `~/.cbgpu-minecraft/addresses.json` | 바깥 접속 주소 `{"java":["A","B","C"]}` (로컬 25565, 25566, 25567) |
 
-Cloudflare 에서 `build`와 `app-*` 주소는 GPU 컴퓨터의 터널로 연결합니다. 웹 컴퓨터에는 `OLLAMA_URL`, `CBGPU_MC`를 넣지 않습니다.
+Cloudflare 에서 `ai`, `minecraft`, `app-*` 주소는 GPU 컴퓨터의 터널로 연결합니다. 웹 컴퓨터에는 `OLLAMA_URL`, `CBGPU_MC`를 넣지 않습니다.
 
 앱 데이터(`~/.cbgpu-apps`)와 마인크래프트 월드(`~/.cbgpu-minecraft`)는 GPU 컴퓨터에만 있으니 따로 백업해야 합니다.
 

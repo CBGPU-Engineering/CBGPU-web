@@ -48,7 +48,7 @@ export function proxy(request: NextRequest) {
     try{const target=trustedInternalServiceUrl(process.env.CBGPU_NOTEBOOK_RELAY_URL||'http://127.0.0.1:3557',process.env.CBGPU_INTERNAL_NETWORK_MODE);target.pathname=path;target.search='';if(request.nextUrl.search)return new NextResponse('Invalid request',{status:400});const h=new Headers(request.headers);h.delete('cookie');h.delete('authorization');h.delete('x-cbgpu-note-edge');return NextResponse.rewrite(target,{request:{headers:h}})}catch{return new NextResponse('Notebook unavailable',{status:503})}
   }
   // With two computers, the GPU features live on their own subdomain (docs/GPU-COMPUTER.md).
-  const gpu=['GET','HEAD'].includes(request.method)?gpuPageRoute(process.env.CBGPU_BUILDER_URL,process.env.CBGPU_MAIN_URL,host,path,request.nextUrl.search):null;
+  const gpu=['GET','HEAD'].includes(request.method)?gpuPageRoute(process.env.CBGPU_BUILDER_URL,process.env.CBGPU_MINECRAFT_URL,process.env.CBGPU_MAIN_URL,host,path,request.nextUrl.search):null;
   if(gpu){
     if('redirect' in gpu)return NextResponse.redirect(gpu.redirect,307);
     const url=request.nextUrl.clone();url.protocol='http:';url.pathname=gpu.rewrite;return NextResponse.rewrite(url);
