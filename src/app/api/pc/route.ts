@@ -2,6 +2,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { AiFailure } from '@/lib/aiServer';
 import { builderOwner } from '@/lib/builderAuth';
+import { codeLink, codeOrigin } from '@/lib/pcCode';
 import { refusal } from '@/lib/pcRules';
 import { bookings, changeBookings, sweepWorkspaces } from '@/lib/pcStore';
 import { WindowRateLimiter } from '@/lib/requestSecurity';
@@ -25,6 +26,7 @@ async function handle(request: NextRequest, work: (owner: string) => Promise<Nex
 
 export async function GET(request: NextRequest) {
   return handle(request, async owner => reply(200, {
+    remoteCode: Boolean(codeOrigin()),
     // Other people's bookings show only their time.
     bookings: (await bookings()).sort((a, b) => a.start - b.start).map(item => item.owner === owner
       ? { id: item.id, start: item.start, end: item.end, apps: item.apps, code: item.code, mine: true }
@@ -34,7 +36,13 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   return handle(request, async owner => {
-    const body = await request.json().catch(() => null) as { start?: unknown; hours?: unknown; apps?: unknown } | null;
+    const body = await request.json().catch(() => null) as { start?: unknown; hours?: unknown; apps?: unknown; open?: unknown } | null;
+    if (body?.open !== undefined) {
+      const now = Date.now();
+      const item = (await bookings()).find(one => one.id === body.open && one.owner === owner && one.start <= now && now < one.end && one.apps.includes('vscode'));
+      if (!item || !codeOrigin()) return reply(409, { message: '예약한 시간에만 열 수 있어요.' });
+      return reply(200, { url: await codeLink(item.id) });
+    }
     const start = Number(body?.start), hours = Number(body?.hours);
     const message = await changeBookings(list => {
       const why = refusal(list, owner, start, hours, body?.apps, Date.now());

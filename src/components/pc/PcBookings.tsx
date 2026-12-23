@@ -15,6 +15,8 @@ export default function PcBookings() {
   const [hours, setHours] = useState(1);
   const [apps, setApps] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [remoteCode, setRemoteCode] = useState(false);
+  const [now, setNow] = useState(0);
 
   const call = useCallback(async (method = 'GET', body?: object, query = '') => {
     const { data: { session } } = await supabase.auth.getSession();
@@ -26,7 +28,7 @@ export default function PcBookings() {
   }, []);
 
   const load = useCallback(async () => {
-    try { setRows((await call()).bookings); }
+    try { const data = await call(); setRows(data.bookings); setRemoteCode(data.remoteCode); setNow(Date.now()); }
     catch (error) { setMessage(error instanceof Error ? error.message : '불러오지 못했어요.'); }
   }, [call]);
 
@@ -42,6 +44,16 @@ export default function PcBookings() {
     try { await work(); setMessage(done); await load(); }
     catch (error) { setMessage(error instanceof Error ? error.message : '처리하지 못했어요.'); }
     finally { setBusy(false); }
+  }
+
+  async function openCode(id: string) {
+    // Opened on the click itself, or the browser blocks it as a popup.
+    const tab = window.open('', '_blank');
+    if (tab) tab.opener = null;
+    try {
+      const { url } = await call('POST', { open: id });
+      if (tab) tab.location.replace(url); else window.location.assign(url);
+    } catch (error) { tab?.close(); throw error; }
   }
 
   return (
@@ -85,6 +97,7 @@ export default function PcBookings() {
           {row.mine ? <>
             <p className="text-sm text-muted-foreground">{PC_APPS.filter(app => row.apps?.includes(app.id)).map(app => app.name).join(', ')}</p>
             <p className="text-sm">예약 번호 <strong className="text-2xl tracking-widest">{row.code}</strong></p>
+            {remoteCode && row.apps?.includes('vscode') && row.start <= now && now < row.end && <Button type="button" className="mr-2 min-h-11" disabled={busy} onClick={() => void act(() => openCode(row.id), '새 탭에서 VS Code를 열고 있어요.')}>VS Code 열기</Button>}
             <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => void act(() => call('DELETE', undefined, '?id=' + row.id), '예약을 취소했어요.')}>예약 취소</Button>
           </> : <p className="text-sm text-muted-foreground">다른 학생이 예약했어요.</p>}
         </section>

@@ -1,0 +1,2 @@
+# Runs inside Linux.
+*.sh text eol=lf
