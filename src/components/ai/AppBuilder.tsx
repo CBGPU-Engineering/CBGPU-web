@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { LoadingSpinner } from '@/components/ui/spinner';
 import { sandboxedDocument, MAX_PROMPT } from '@/lib/appBuilder';
@@ -30,6 +30,10 @@ export default function AppBuilder() {
   const [view, setView] = useState<'preview' | 'code'>('preview');
   const [phone, setPhone] = useState(false);
   const [published, setPublished] = useState<{ id: string; url: string } | null>(null);
+  const [projects, setProjects] = useState<{ id: string; title: string; updated: number }[]>([]);
+  const [saveError, setSaveError] = useState('');
+  const projectId = useRef<string | undefined>(undefined);
+  const saving = useRef(Promise.resolve());
   const { source, html, server = '' } = history[history.length - 1];
   const started = messages.length > 0;
   const built = history.length > 1;
@@ -40,6 +44,55 @@ export default function AppBuilder() {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) throw new Error('로그인이 필요해요.');
     return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify(body) });
+  };
+
+  const api = useCallback(async (query: string, body?: object) => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) return null;
+    const response = await fetch('/api/projects' + query, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: body && JSON.stringify(body) });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || '저장한 작업을 처리하지 못했어요.');
+    return data;
+  }, []);
+
+  const first = messages.length === 0;
+  useEffect(() => {
+    if (first) void api('').then(data => data && setProjects(data.projects)).catch(() => {});
+  }, [first, api]);
+
+  // Saved after every change, one at a time so the first save's id is reused.
+  useEffect(() => {
+    if (!messages.length) return;
+    const title = messages.find(message => message.from === 'me')?.text ?? messages[0].text;
+    saving.current = saving.current.then(async () => {
+      const data = await api('', { id: projectId.current, title, history, messages, published });
+      if (data) projectId.current = data.id;
+      setSaveError('');
+    }).catch(() => setSaveError('저장하지 못했어요. 필요한 것은 내려받아 주세요.'));
+  }, [history, messages, published, api]);
+
+  const open = (project: { id: string; title: string }) => attempt(async () => {
+    const data = await api('?id=' + project.id);
+    if (!data) throw new Error('로그인이 필요해요.');
+    if (data.app) {
+      // Published before saving existed: only the finished page is left.
+      projectId.current = undefined;
+      const version = { source: data.app.html, html: data.app.html, server: data.app.server };
+      setHistory([{ source: blank.html, html: blank.html }, version]);
+      setPublished(data.app.published);
+      setMessages([{ from: 'ai', text: `‘${project.title}’ 앱을 열었어요. 바꾸고 싶은 것을 말해 주세요.` }]);
+    } else {
+      projectId.current = project.id;
+      setHistory(data.history);
+      setPublished(data.published);
+      setMessages(data.messages);
+    }
+  }, '열지 못했어요.');
+
+  const reset = () => {
+    projectId.current = undefined;
+    setHistory([{ source: blank.html, html: blank.html }]);
+    setMessages([]); setQuestions([]); setPublished(null); setPrompt(''); setSaveError('');
   };
 
   const attempt = async (work: () => Promise<void>, fallback: string) => {
@@ -130,6 +183,21 @@ export default function AppBuilder() {
       <div className="flex flex-wrap justify-center gap-2">
         {EXAMPLES.map(item => <Button key={item.label} type="button" variant="outline" className="min-h-11 rounded-full" onClick={() => setPrompt(item.text)}>{item.label}</Button>)}
       </div>
+      {projects.length > 0 && (
+        <section aria-labelledby="saved-title" className="text-left">
+          <h2 id="saved-title" className="mb-2 text-base font-bold">이어서 만들기</h2>
+          <ul className="space-y-2">
+            {projects.map(item => (
+              <li key={item.id}>
+                <Button type="button" variant="outline" className="h-auto min-h-11 w-full justify-between gap-3 py-2" disabled={busy} onClick={() => open(item)}>
+                  <span className="min-w-0 truncate">{item.title}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{new Date(item.updated).toLocaleDateString('ko-KR')}</span>
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 
@@ -137,6 +205,8 @@ export default function AppBuilder() {
     <div className="mx-auto grid max-w-[1600px] gap-3 p-3 lg:h-[calc(100dvh-11rem)] lg:grid-cols-[380px_1fr]">
       <section aria-label="대화" className="flex min-h-0 flex-col gap-3">
         <PcSlowNotice />
+        <Button type="button" variant="outline" className="min-h-11 shrink-0" disabled={busy} onClick={reset}>새로 만들기 · 작업 목록</Button>
+        {saveError && <p role="alert" className="text-sm font-bold text-destructive">{saveError}</p>}
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto" aria-live="polite">
           {messages.map((message, index) => (
             <p key={index} className={`w-fit max-w-[92%] whitespace-pre-line rounded-2xl px-4 py-2 text-sm ${message.from === 'me' ? 'ml-auto bg-primary text-primary-foreground' : 'bg-card ring-1 ring-foreground/10'}`}>{message.text}</p>

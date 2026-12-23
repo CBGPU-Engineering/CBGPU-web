@@ -24,6 +24,7 @@ function db(): Database {
     CREATE TABLE IF NOT EXISTS rows(id TEXT PRIMARY KEY, app TEXT NOT NULL, collection TEXT NOT NULL, data TEXT NOT NULL, created INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS rows_by_app ON rows(app, collection, created);`);
   try { database.exec("ALTER TABLE apps ADD COLUMN server TEXT NOT NULL DEFAULT ''"); } catch { /* already there */ }
+  database.exec('CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY, owner TEXT NOT NULL, title TEXT NOT NULL, data TEXT NOT NULL, app TEXT, updated INTEGER NOT NULL)');
   return database;
 }
 
@@ -71,4 +72,34 @@ export function updateRow(app: string, collection: string, id: string, patch: ob
 
 export function removeRow(app: string, collection: string, id: string) {
   db().prepare('DELETE FROM rows WHERE id=? AND app=? AND collection=?').run(id, app, collection);
+}
+
+export const MAX_PROJECTS_PER_OWNER = 100;
+
+/** Saved work, plus published apps that have no saved work yet (made before saving existed). */
+export function listProjects(owner: string) {
+  const saved = db().prepare('SELECT id, title, app, updated FROM projects WHERE owner=?').all(owner);
+  const used = new Set(saved.map(row => row.app));
+  const published = db().prepare('SELECT id, html, updated FROM apps WHERE owner=?').all(owner).filter(row => !used.has(row.id))
+    .map(row => ({ id: row.id, app: row.id, updated: row.updated, title: /<title>([^<]{1,80})/i.exec(row.html)?.[1].trim() || '배포한 앱' }));
+  return [...saved, ...published].sort((a, b) => b.updated - a.updated).map(({ id, title, updated }) => ({ id: id as string, title: title as string, updated: updated as number }));
+}
+
+export function readProject(owner: string, id: string): { data: string | null; app: { id: string; html: string; server: string } | null } | null {
+  const row = db().prepare('SELECT data FROM projects WHERE id=? AND owner=?').get(id, owner);
+  if (row) return { data: row.data, app: null };
+  const app = db().prepare('SELECT id, html, server FROM apps WHERE id=? AND owner=?').get(id, owner);
+  return app ? { data: null, app } : null;
+}
+
+/** Creates or replaces the caller's saved work; returns its id. */
+export function saveProject(owner: string, id: string | undefined, title: string, data: string, app: string | null): string | null {
+  if (id) {
+    const done = db().prepare('UPDATE projects SET title=?, data=?, app=?, updated=? WHERE id=? AND owner=?').run(title, data, app, Date.now(), id, owner);
+    if (done.changes) return id;
+  }
+  if (db().prepare('SELECT COUNT(*) AS n FROM projects WHERE owner=?').get(owner).n >= MAX_PROJECTS_PER_OWNER) return null;
+  const created = newId();
+  db().prepare('INSERT INTO projects(id, owner, title, data, app, updated) VALUES(?,?,?,?,?,?)').run(created, owner, title, data, app, Date.now());
+  return created;
 }
