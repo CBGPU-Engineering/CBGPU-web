@@ -32,7 +32,10 @@ for n in 0 1 2 3; do pgrep -u "cw$n" >/dev/null || { user=cw$n; break; }; done
 
 if [ ! -f "$image" ]; then truncate -s 10G "$image.new"; mkfs.ext4 -q -m 0 "$image.new"; mv "$image.new" "$image"; fi
 mkdir -p "$disk"; mount -o loop,nosuid,nodev "$image" "$disk"
-mkdir -p "$disk/project"; chown -R -h "$user:$user" "$disk"; chmod 0700 "$disk"
+mkdir -p "$disk/project"
+# Dark from the start; the person can change it.
+if [ ! -e "$disk/.code" ]; then mkdir -p "$disk/.code/User"; echo '{ "workbench.colorTheme": "Dark 2026" }' > "$disk/.code/User/settings.json"; fi
+chown -R -h "$user:$user" "$disk"; chmod 0700 "$disk"
 install -d -m 0711 /run/cbgpu; install -d -m 0700 -o "$user" -g "$user" "$run"
 
 # Name lookups go to this one address even when it is inside a blocked range.
