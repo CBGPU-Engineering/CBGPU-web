@@ -1,0 +1,58 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Isaac Sim</title>
+<style>html,body{margin:0;height:100%;background:#000;color:#fff;font:14px sans-serif}video{width:100%;height:100%;object-fit:contain;touch-action:none;outline:none}#out{position:fixed;left:8px;top:8px;background:#000a;padding:4px 8px}</style>
+<video id="video" autoplay playsinline muted tabindex="0"></video><div id="out">연결하는 중…</div>
+<script>
+const config = { iceServers: [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }] };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let pc, channel;
+const send = text => channel?.readyState === 'open' && channel.send(text);
+
+async function connect() {
+  pc?.close();
+  const current = pc = new RTCPeerConnection(config);
+  channel = pc.createDataChannel('input');
+  const codecs = RTCRtpReceiver.getCapabilities('video').codecs, h264 = c => c.mimeType === 'video/H264';
+  // H.264 first so the graphics card does the encoding.
+  pc.addTransceiver('video', { direction: 'recvonly' }).setCodecPreferences([...codecs.filter(h264), ...codecs.filter(c => !h264(c))]);
+  pc.ontrack = e => { video.srcObject = new MediaStream([e.track]); if ('jitterBufferTarget' in e.receiver) e.receiver.jitterBufferTarget = 0; };
+  await pc.setLocalDescription(await pc.createOffer());
+  await new Promise(r => { pc.onicegatheringstatechange = () => pc.iceGatheringState === 'complete' && r(); setTimeout(r, 4000); });
+  await fetch('/offer', { method: 'POST', body: pc.localDescription.sdp });
+  let sdp = '';
+  for (let i = 0; i < 60 && !sdp && current === pc; i++) { await sleep(500); sdp = await (await fetch('/answer')).text(); }
+  if (current !== pc) return;
+  if (!sdp) return out.textContent = 'GPU 컴퓨터가 응답하지 않아요.';
+  await pc.setRemoteDescription({ type: 'answer', sdp });
+}
+
+let frames = 0, bytes = 0;
+setInterval(async () => {
+  if (!pc || pc.connectionState === 'closed') return;
+  const stats = await pc.getStats();
+  let video_, pair;
+  stats.forEach(s => { if (s.type === 'inbound-rtp' && s.kind === 'video') video_ = s; if (s.type === 'candidate-pair' && s.nominated) pair = s; });
+  if (!video_) return out.textContent = pc.connectionState === 'failed' ? '직접 연결이 안 되는 네트워크예요.' : '연결하는 중…';
+  const fps = (video_.framesDecoded - frames) / 2, mbps = (video_.bytesReceived - bytes) * 8 / 2e6;
+  frames = video_.framesDecoded; bytes = video_.bytesReceived;
+  out.textContent = `${video_.frameWidth || 0}x${video_.frameHeight || 0} ${fps.toFixed(0)}fps ${mbps.toFixed(1)}Mbps 왕복 ${Math.round((pair?.currentRoundTripTime || 0) * 1000)}ms`;
+  window.lastStats = out.textContent;
+}, 2000);
+
+const position = e => {
+  const box = video.getBoundingClientRect(), scale = Math.min(box.width / video.videoWidth, box.height / video.videoHeight);
+  const x = (e.clientX - box.left - (box.width - video.videoWidth * scale) / 2) / (video.videoWidth * scale);
+  const y = (e.clientY - box.top - (box.height - video.videoHeight * scale) / 2) / (video.videoHeight * scale);
+  send(`m ${Math.min(1, Math.max(0, x)).toFixed(5)} ${Math.min(1, Math.max(0, y)).toFixed(5)}`);
+};
+video.onpointermove = position;
+video.onpointerdown = e => { video.focus(); video.setPointerCapture(e.pointerId); position(e); send('d ' + e.button); e.preventDefault(); };
+video.onpointerup = e => { position(e); send('u ' + e.button); };
+video.oncontextmenu = e => e.preventDefault();
+video.addEventListener('wheel', e => { e.preventDefault(); send('w ' + Math.round(-e.deltaY)); }, { passive: false });
+video.onkeydown = e => { e.preventDefault(); if (!e.repeat) send('kd ' + e.keyCode); };
+video.onkeyup = e => { e.preventDefault(); send('ku ' + e.keyCode); };
+video.onblur = () => send('release');
+// A hidden tab stops the transfer; coming back reconnects. The simulation keeps running.
+document.addEventListener('visibilitychange', () => { if (document.hidden) { send('release'); pc?.close(); } else connect(); });
+connect();
+</script>

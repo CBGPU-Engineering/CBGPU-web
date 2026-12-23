@@ -1,0 +1,48 @@
+<!doctype html><meta charset="utf-8"><title>CBGPU capture</title>
+<body style="font:14px sans-serif"><p id="out">준비 중…</p>
+<script>
+const key = new URLSearchParams(location.search).get('key');
+const config = { iceServers: [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }] };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const log = text => { out.textContent = text; fetch('/log', { method: 'POST', body: 'host: ' + text }); };
+const gathered = pc => new Promise(r => { pc.onicegatheringstatechange = () => pc.iceGatheringState === 'complete' && r(); setTimeout(r, 4000); });
+
+async function start() {
+  let stream;
+  try { stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 60, cursor: 'always' }, audio: false }); }
+  catch (error) { return log('capture failed: ' + error.message); }
+  const track = stream.getVideoTracks()[0];
+  track.contentHint = 'motion';
+  log(`capturing "${track.label}" ${track.getSettings().width}x${track.getSettings().height}`);
+  let seen = '', pc;
+  for (;;) {
+    await sleep(500);
+    const sdp = await (await fetch('/offer?key=' + key)).text();
+    if (!sdp || sdp === seen) continue;
+    seen = sdp;
+    pc?.close();
+    pc = new RTCPeerConnection(config);
+    let queue = [];
+    pc.ondatachannel = e => { e.channel.onmessage = m => queue.push(m.data); e.channel.onclose = () => queue.push('release'); };
+    const current = pc;
+    const flush = setInterval(async () => {
+      if (current.signalingState === 'closed') clearInterval(flush);
+      if (queue.length) { const body = queue.join('\n'); queue = []; await fetch('/input?key=' + key, { method: 'POST', body }); }
+    }, 8);
+    // Start sharp instead of ramping up from a few hundred kbps.
+    await pc.setRemoteDescription({ type: 'offer', sdp: sdp.replace(/(a=fmtp:\d+ .*packetization-mode.*)/g, '$1;x-google-start-bitrate=8000') });
+    const transceiver = pc.getTransceivers()[0];
+    await transceiver.sender.replaceTrack(track);
+    transceiver.direction = 'sendonly';
+    await pc.setLocalDescription(await pc.createAnswer());
+    const params = transceiver.sender.getParameters();
+    params.degradationPreference = 'maintain-framerate';
+    // A 4K window is sent as 1080p: sharper per frame and much less delay.
+    if (params.encodings.length) Object.assign(params.encodings[0], { maxBitrate: 20_000_000, scaleResolutionDownBy: Math.max(1, track.getSettings().height / 1080) });
+    setTimeout(async () => (await current.getStats()).forEach(s => s.type === 'outbound-rtp' && log(`sending ${s.frameWidth}x${s.frameHeight} with ${s.encoderImplementation}, limited by ${s.qualityLimitationReason}`)), 10000);
+    await transceiver.sender.setParameters(params).catch(() => {});
+    await gathered(pc);
+    await fetch('/answer?key=' + key, { method: 'POST', body: pc.localDescription.sdp });
+  }
+}
+</script>

@@ -62,7 +62,7 @@ class CbgpuPc : Form
         code.Width = 260;
         enter.Text = "시작하기";
         enter.AutoSize = true;
-        enter.ForeColor = Color.Black;
+        enter.ForeColor = Color.Black; enter.BackColor = Color.White;
         enter.Padding = new Padding(24, 8, 24, 8);
         enter.Click += delegate { Unlock(); };
         AcceptButton = enter;
@@ -137,7 +137,7 @@ class CbgpuPc : Form
             Button button = new Button();
             button.Text = (string)app["name"];
             button.AutoSize = true;
-            button.ForeColor = Color.Black;
+            button.ForeColor = Color.Black; button.BackColor = Color.White;
             button.Padding = new Padding(16, 12, 16, 12);
             System.Collections.ArrayList paths = (System.Collections.ArrayList)app["launch"];
             // The editor opens straight into the booking folder.
