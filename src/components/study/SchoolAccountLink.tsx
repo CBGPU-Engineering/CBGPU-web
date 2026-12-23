@@ -31,6 +31,8 @@ export default function SchoolAccountLink({onConnected}:{onConnected:(token:stri
    const {data:{session}}=await supabase.auth.getSession();if(!session)throw Error('CBGPU에 다시 로그인해 주세요.');
    const response=await fetch('/api/study/student',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({action:'inspect',accessToken:result.accessToken})});
    const data=await response.json();if(!response.ok)throw Error(data.message||'학생 계정을 확인하지 못했어요. 다시 연결해 주세요.');
+   // A saved sign-in belongs to the account the student already confirmed, so connect without asking again.
+   if(result.remembered){await onConnected(result.accessToken);return}
    setCandidate({token:result.accessToken,student:data.student});
   }catch(e){const value=e as {message?:string;error?:string};setError(value.message||value.error||'학교 로그인을 마치지 못했어요. 다시 시도해 주세요.')}finally{setBusy(false)}
  }

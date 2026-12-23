@@ -46,7 +46,7 @@ export interface NativeBridge {
   setNavigation?(options:NativeNavigationOptions):Promise<{ok:true}>;
   getAppInfo?():Promise<{version:string;buildNumber:number;platform:string}>;
   /** Official school login, available in Android 1.0.7+. Never exposes the CBGPU bridge to EduSet. */
-  loginEduset?(opts?:{forceSignOut?:boolean}):Promise<{accessToken?:string;cancelled?:boolean}>;
+  loginEduset?(opts?:{forceSignOut?:boolean}):Promise<{accessToken?:string;cancelled?:boolean;remembered?:boolean}>;
   scheduleAlarm(opts: ScheduleAlarmOptions): Promise<{ ok: true }>;
   cancelAlarm(id: string): Promise<{ ok: true }>;
   cancelAllAlarms(): Promise<{ ok: true }>;
