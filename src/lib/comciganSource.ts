@@ -98,8 +98,9 @@ export function extractComciganTransport(html:string){
   const split=source.match(/Hex\.parse\(\(function\(a\)\{return ([a\[\]\d+]+);\}\)\(\[((?:['"][\da-f]+['"],?)+)\]\)\)/i);
   if(split){const values=[...split[2].matchAll(/['"]([\da-f]+)['"]/gi)].map(m=>m[1]);key=split[1].split('+').map(v=>values[Number(v.match(/a\[(\d+)\]/)?.[1])]).join('')}
  }
- const columns=source.matchAll(/Math\.floor\(\s*[A-Za-z_$가-힣][\w$가-힣]*(?:\.학교검색)?\s*\[\s*i\s*\]\s*\[\s*0\s*\]\s*\/\s*(\d{1,9})\s*\)\s*\+\s*2\b/g);
- const divisors=new Set(Array.from(columns, match=>Number(match[1])));
+ const columns=source.matchAll(/Math\.floor\(\s*[A-Za-z_$가-힣][\w$가-힣]*(?:\.학교검색)?\s*\[\s*i\s*\]\s*\[\s*0\s*\]\s*\/\s*(\d{1,9}|[A-Za-z_$][\w$]{0,30})\s*\)\s*\+\s*2\b/g);
+ // The viewer may name the number first (`var k=4590;`): take the nearest one before its use.
+ const divisors=new Set(Array.from(columns, match=>/^\d/.test(match[1])?Number(match[1]):Number([...source.slice(Math.max(0,match.index-200),match.index).matchAll(new RegExp('(?<![\\w$])'+match[1].replace(/\$/g,'\\$')+'\\s*=\\s*(\\d{1,9})\\s*;','g'))].pop()?.[1]??0)));
  const divisor=divisors.values().next().value??null;
  if(divisor===0||divisors.size>1)throw new Error('시간표 제공처의 학교 코드 위치를 확인하지 못했어요. 잠시 후 다시 조회해 주세요.');
  if(suffix&&(!key||!/^[\da-f]{64}$/i.test(key)))throw new Error('시간표 제공처의 응답을 읽지 못했어요. 잠시 후 다시 조회해 주세요.');
