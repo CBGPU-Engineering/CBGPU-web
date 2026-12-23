@@ -1,6 +1,7 @@
 // The builder's saved work: continue it later, or together with the people you invite.
 import { NextRequest, NextResponse } from 'next/server';
 import { AiFailure } from '@/lib/aiServer';
+import { cleanAssets } from '@/lib/appAssets';
 import { appUrl } from '@/lib/appHost';
 import { inviteCode, joinProject, listProjects, readProject, saveProject, setBusy, stopSharing } from '@/lib/appStore';
 import { builderOwner } from '@/lib/builderAuth';
@@ -37,11 +38,11 @@ export async function GET(request: NextRequest) {
   });
 }
 
-type Body = { action?: unknown; id?: unknown; code?: unknown; on?: unknown; by?: unknown; rev?: unknown; title?: unknown; name?: unknown; history?: unknown; messages?: unknown; published?: { id?: unknown; url?: unknown } | null };
+type Body = { action?: unknown; id?: unknown; code?: unknown; on?: unknown; by?: unknown; rev?: unknown; title?: unknown; name?: unknown; history?: unknown; messages?: unknown; published?: { id?: unknown; url?: unknown } | null; assets?: unknown };
 
 export async function POST(request: NextRequest) {
   return handle(request, async owner => {
-    const body = (await readJsonBody(request, 3_000_000) ?? {}) as Body;
+    const body = (await readJsonBody(request, 7_000_000) ?? {}) as Body;
     const id = typeof body.id === 'string' && ID.test(body.id) ? body.id : undefined;
     if (body.action === 'join') {
       if (!joins.allow(owner)) return reply(429, { message: '잠시 후 다시 입력해 주세요.' });
@@ -65,7 +66,7 @@ export async function POST(request: NextRequest) {
     let name = typeof body.name === 'string' ? cleanName(body.name) : '';
     const made = body.history.length > 1 ? body.history.at(-1) as { source?: unknown } : null;
     if (!name && typeof made?.source === 'string') name = await nameProject(body.title, made.source) ?? '';
-    const saved = saveProject(owner, id, Number(body.rev) || 0, name || body.title.slice(0, 80), JSON.stringify({ name, history: body.history.slice(-5), messages: body.messages.slice(-100), published }), published?.id ?? null);
+    const saved = saveProject(owner, id, Number(body.rev) || 0, name || body.title.slice(0, 80), JSON.stringify({ name, history: body.history.slice(-5), messages: body.messages.slice(-100), published, assets: cleanAssets(body.assets) }), published?.id ?? null);
     if (saved === 'stale') return reply(409, { stale: true, message: '다른 사람이 먼저 바꿨어요.' });
     return saved ? reply(200, { ...saved, name }) : reply(409, { message: '저장한 작업이 너무 많아요.' });
   });

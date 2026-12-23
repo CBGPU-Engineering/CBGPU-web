@@ -1,6 +1,7 @@
 // Pure helpers for the local-LLM app builder. No server secrets or network here.
 import { KIT_CSS } from './appKit';
-export const MAX_PROMPT = 1000;
+// Request and attached text together; more than this does not fit what the model can read at once.
+export const MAX_PROMPT = 100_000;
 export const MAX_HTML = 60_000;
 
 /** A built page can carry the React runtime, so it may be much larger than its source. */

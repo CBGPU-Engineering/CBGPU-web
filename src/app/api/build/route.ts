@@ -6,6 +6,7 @@ import { builderOwner } from '@/lib/builderAuth';
 import { pcLoad } from '@/lib/pcStore';
 import { extractHtml, extractReact, extractServer, findDataProblem, findProblem, MAX_BUILT, MAX_HTML, MAX_PROMPT, MAX_SERVER } from '@/lib/appBuilder';
 import { bundleReact } from '@/lib/appBundle';
+import { contextFor, withAttachments } from '@/lib/attachments';
 import { PLAN_PROMPT, REVIEW_PROMPT, SYSTEM_PROMPT } from '@/lib/appDesign';
 import { readJsonBody, RequestBodyError, WindowRateLimiter } from '@/lib/requestSecurity';
 
@@ -35,15 +36,17 @@ export async function POST(request: NextRequest) {
   } catch (cause) {
     return cause instanceof AiFailure ? fail(cause.status, cause.message) : fail(503, '계정을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.');
   }
-  let body: { prompt?: unknown; html?: unknown; fresh?: unknown; server?: unknown };
+  let body: { prompt?: unknown; html?: unknown; fresh?: unknown; server?: unknown; files?: unknown; images?: unknown; imageNames?: unknown };
   try {
-    body = (await readJsonBody(request, 200_000) ?? {}) as typeof body;
+    body = (await readJsonBody(request, 7_000_000) ?? {}) as typeof body;
   } catch (cause) {
     return fail(cause instanceof RequestBodyError ? cause.status : 400, '요청을 읽지 못했어요.');
   }
   const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
   const html = typeof body.html === 'string' ? body.html : '';
-  if (!prompt || prompt.length > MAX_PROMPT * 2 || !html || html.length > MAX_HTML) return fail(400, '요청은 1,000자 이내로 입력해 주세요.');
+  const asked = prompt ? withAttachments(prompt, body.files, body.images) : null;
+  if (!asked) return fail(400, '요청과 첨부한 글이 너무 길어요. 10만 자 안으로 줄여 주세요.');
+  if (!html || html.length > MAX_HTML) return fail(400, '지금 앱이 너무 커서 고칠 수 없어요.');
   if (!limiter.allow(owner)) return fail(429, '잠시 후 다시 이용해 주세요.');
 
   const host = pickHost();
@@ -58,16 +61,20 @@ export async function POST(request: NextRequest) {
   try {
     let best: { html: string; source: string; server: string; attempts: number } | null = null;
     const done = (built: { html: string; source: string; server: string }, attempts: number, note: string) => ({ html: built.html, source: built.source, server: built.server, attempts, note, seconds: Math.round((Date.now() - started) / 1000), model });
-    const ask = async (messages: { role: string; content: string }[]): Promise<string | null> => {
+    const ask = async (messages: { role: string; content: string; images?: string[] }[]): Promise<string | null> => {
+      const booked = await pcLoad();
+      // The model used during a booking cannot look at images.
+      const sent = booked ? messages.map(({ role, content }) => ({ role, content })) : messages;
+      const options = { num_ctx: contextFor(messages), num_predict: 16_000, temperature: 0.3 };
       const response = await fetch(`${host}/api/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          model, messages, stream: true, // a slow model would otherwise hit fetch's 5 minute header timeout
+          model, messages: sent, stream: true, // a slow model would otherwise hit fetch's 5 minute header timeout
           keep_alive: '30m', // reloading a 20GB model costs more than the answer to a small edit
           think: model.startsWith('gpt-oss') ? (process.env.OLLAMA_THINK || 'medium') : false,
-          options: { num_ctx: 32_768, num_predict: 16_000, temperature: 0.3 },
-          ...(await pcLoad())?.({ num_ctx: 32_768, num_predict: 16_000, temperature: 0.3 }),
+          options,
+          ...booked?.(options),
         }),
         signal,
         cache: 'no-store',
@@ -76,14 +83,17 @@ export async function POST(request: NextRequest) {
       return (await response.text()).split('\n').filter(Boolean).map(line => JSON.parse(line).message?.content ?? '').join('');
     };
     // A new app gets a plan first; an edit goes straight to the current source.
+    const names = (Array.isArray(body.imageNames) ? body.imageNames : []).filter((n): n is string => typeof n === 'string' && /^cbgpu-image-\d$/.test(n));
+    if (names.length) asked.content += `\n\n첨부 이미지를 페이지에 넣을 수 있어요. 순서대로 src="${names.join('", src="')}" 를 그대로 쓰세요. 다른 주소는 쓰지 마세요.`;
+    const pictures = asked.images.length ? { images: asked.images } : {};
     let spec = '';
     if (body.fresh === true) {
       report('어떻게 만들지 기획하는 중이에요.');
-      spec = await ask([{ role: 'system', content: PLAN_PROMPT }, { role: 'user', content: prompt }]) ?? '';
+      spec = await ask([{ role: 'system', content: PLAN_PROMPT }, { role: 'user', content: asked.content, ...pictures }]) ?? '';
     }
     const messages = [
       { role: 'system', content: SYSTEM_PROMPT },
-      { role: 'user', content: spec ? `Request: ${prompt}\n\nSpec:\n${spec}` : `Request: ${prompt}\n\nCurrent source:\n${html}${currentServer ? `\n\nCurrent server block:\n\`\`\`server\n${currentServer}\n\`\`\`` : ''}` },
+      { role: 'user', ...pictures, content: spec ? `Request: ${asked.content}\n\nSpec:\n${spec}` : `Request: ${asked.content}\n\nCurrent source:\n${html}${currentServer ? `\n\nCurrent server block:\n\`\`\`server\n${currentServer}\n\`\`\`` : ''}` },
     ];
     // Builds and runs one reply. `problem` is what the model should fix.
     const evaluate = async (content: string) => {

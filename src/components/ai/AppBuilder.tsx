@@ -6,6 +6,8 @@ import { sandboxedDocument, MAX_PROMPT } from '@/lib/appBuilder';
 import { builderTemplates } from '@/lib/appBuilderTemplates';
 import type { Question } from '@/lib/appQuestions';
 import { supabase } from '@/lib/supabase';
+import { MAX_FILES, MAX_IMAGES } from '@/lib/attachments';
+import { fillAssets, MAX_ASSET, MAX_ASSETS } from '@/lib/appAssets';
 import PcSlowNotice from './PcSlowNotice';
 
 type Version = { source: string; html: string; server?: string };
@@ -19,7 +21,34 @@ const EXAMPLES = [
   { label: '메뉴 투표', text: '동아리 회식 메뉴 투표 사이트 만들어줘.' },
 ];
 
+type Attachment = { name: string; text?: string; image?: string; asset?: string };
+
+// Photos are made smaller first: the model does not need the full size.
+async function shrink(file: File) {
+  const picture = await createImageBitmap(file);
+  const scale = Math.min(1, 1280 / Math.max(picture.width, picture.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(picture.width * scale); canvas.height = Math.round(picture.height * scale);
+  const context = canvas.getContext('2d')!;
+  context.fillStyle = '#fff'; context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(picture, 0, 0, canvas.width, canvas.height);
+  const forModel = canvas.toDataURL('image/jpeg', 0.85).split(',')[1];
+  // A second, smaller copy goes into the app itself. WebP keeps transparent logos.
+  let size = 900, asset = '';
+  do {
+    const small = Math.min(1, size / Math.max(picture.width, picture.height));
+    canvas.width = Math.round(picture.width * small); canvas.height = Math.round(picture.height * small);
+    context.drawImage(picture, 0, 0, canvas.width, canvas.height);
+    asset = canvas.toDataURL('image/webp', 0.8);
+    size = Math.round(size * 0.7);
+  } while (asset.length > MAX_ASSET);
+  return { image: forModel, asset };
+}
+
 export default function AppBuilder() {
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [fileError, setFileError] = useState('');
+  const [assets, setAssets] = useState<string[]>([]);
   const [history, setHistory] = useState<Version[]>([{ source: blank.html, html: blank.html }]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [prompt, setPrompt] = useState('');
@@ -83,6 +112,7 @@ export default function AppBuilder() {
     setHistory(data.history);
     setPublished(data.published);
     setMessages(data.messages);
+    setAssets(data.assets ?? []);
     setTeam({ mine: data.mine, code: data.code, shared: data.shared });
     setOtherBusy(data.busy);
     return true;
@@ -109,7 +139,7 @@ export default function AppBuilder() {
     const title = messages.find(message => message.from === 'me')?.text ?? messages[0].text;
     const mine = work.current;
     saving.current = saving.current.then(async () => {
-      const data = await api('', { id: mine.id, rev: mine.rev, name: mine.name, title, history, messages, published });
+      const data = await api('', { id: mine.id, rev: mine.rev, name: mine.name, title, history, messages, published, assets });
       if (data?.stale) {
         if (mine === work.current && mine.id) { await load(mine.id); setSaveError('다른 사람이 먼저 바꿔서 최신 내용을 불러왔어요.'); }
         return;
@@ -117,7 +147,7 @@ export default function AppBuilder() {
       if (data) { mine.id = data.id; mine.name = data.name; mine.rev = data.rev; if (mine === work.current) setCurrent(data.id); await refresh(); }
       setSaveError('');
     }).catch(() => setSaveError('저장하지 못했어요. 필요한 것은 내려받아 주세요.'));
-  }, [history, messages, published, api, refresh, load]);
+  }, [history, messages, published, assets, api, refresh, load]);
 
   const open = (project: { id: string; title: string }) => attempt(async () => {
     setListOpen(false); setQuestions([]); setPrompt('');
@@ -127,7 +157,7 @@ export default function AppBuilder() {
       // Published before saving existed: only the finished page is left.
       work.current = {};
       setCurrent(project.id);
-      setTeam({ mine: true, code: null, shared: false }); setOtherBusy(null);
+      setTeam({ mine: true, code: null, shared: false }); setOtherBusy(null); setAssets([]);
       const version = { source: data.app.html, html: data.app.html, server: data.app.server };
       setHistory([{ source: blank.html, html: blank.html }, version]);
       setPublished(data.app.published);
@@ -143,7 +173,7 @@ export default function AppBuilder() {
     work.current = {};
     setCurrent(undefined); setListOpen(false);
     setHistory([{ source: blank.html, html: blank.html }]);
-    setMessages([]); setQuestions([]); setPublished(null); setPrompt(''); setSaveError('');
+    setMessages([]); setQuestions([]); setPublished(null); setPrompt(''); setSaveError(''); setAttachments([]); setFileError(''); setAssets([]);
     setTeam({ mine: true, code: null, shared: false }); setOtherBusy(null);
   };
 
@@ -188,7 +218,7 @@ export default function AppBuilder() {
 
   // The build reply is one JSON object per line: progress, then the result.
   const build = async (request: string) => {
-    const response = await post('/api/build', { prompt: request, html: source, server, fresh: !built });
+    const response = await post('/api/build', { prompt: request, html: source, server, fresh: !built, ...attached() });
     if (!response.ok || !response.body) throw new Error((await response.json()).message || '만들지 못했어요.');
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
     let rest = '', result: { html?: string; source?: string; server?: string; message?: string; note?: string; seconds?: number } = {};
@@ -207,16 +237,18 @@ export default function AppBuilder() {
     if (!result.html) throw new Error(result.message || '만들지 못했어요.');
     setHistory([...history, { source: result.source!, html: result.html!, server: result.server }]);
     setView('preview');
+    setAssets([...assets, ...newAssets()]);
+    setAttachments([]);
     say('ai', `${built ? '고쳤어요' : '만들었어요'}. ${result.seconds}초 걸렸고, ${result.note}`);
   };
 
   const send = () => attempt(alone(async () => {
     const request = prompt.trim();
-    say('me', request);
+    say('me', attachments.length ? `${request}\n첨부: ${attachments.map(item => item.name).join(', ')}` : request);
     setPrompt('');
     if (built) return build(request);
     setStatus('먼저 확인할 것을 정리하고 있어요.');
-    const response = await post('/api/ask', { prompt: request });
+    const response = await post('/api/ask', { prompt: request, ...attached() });
     const data = await response.json();
     if (!response.ok) throw new Error(data.message || '만들지 못했어요.');
     if (!data.questions.length) return build(request);
@@ -226,15 +258,15 @@ export default function AppBuilder() {
   }), '만들지 못했어요.');
 
   const answer = () => attempt(alone(async () => {
-    const request = messages.find(message => message.from === 'me')!.text;
+    const request = messages.find(message => message.from === 'me')!.text.split('\n첨부: ')[0];
     const chosen = questions.flatMap((item, index) => answers[index] ? [`${item.question} ${answers[index]}`] : []);
     setQuestions([]);
     say('me', chosen.length ? chosen.join('\n') : '알아서 정해 주세요.');
-    await build([request, ...chosen].join('\n').slice(0, MAX_PROMPT * 2));
+    await build([request, ...chosen].join('\n').slice(0, MAX_PROMPT));
   }), '만들지 못했어요.');
 
   const publish = () => attempt(async () => {
-    const response = await post('/api/publish', { html, server, id: published?.id, project: work.current.id });
+    const response = await post('/api/publish', { html, server, id: published?.id, project: work.current.id, assets });
     const data = await response.json();
     if (!response.ok) throw new Error(data.message || '배포하지 못했어요.');
     setPublished({ id: data.id, url: data.url || location.origin + data.path });
@@ -243,18 +275,53 @@ export default function AppBuilder() {
 
   const download = () => {
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    link.href = URL.createObjectURL(new Blob([fillAssets(html, assets)], { type: 'text/html' }));
     link.download = 'index.html';
     link.click();
     URL.revokeObjectURL(link.href);
   };
 
+  const addFiles = async (list: FileList | null) => {
+    setFileError('');
+    const added: Attachment[] = [];
+    for (const file of Array.from(list ?? [])) {
+      try {
+        if (file.type.startsWith('image/')) added.push({ name: file.name, ...await shrink(file) });
+        else {
+          const text = file.size <= 1_000_000 ? await file.text() : '';
+          if (!text || text.includes('\u0000')) setFileError(`‘${file.name}’은 읽을 수 없어요. 글, 코드, CSV, 이미지 파일만 넣을 수 있어요.`);
+          else added.push({ name: file.name, text });
+        }
+      } catch { setFileError(`‘${file.name}’을 읽지 못했어요.`); }
+    }
+    setAttachments(previous => {
+      let images = 0;
+      return [...previous, ...added].filter(item => !item.image || ++images <= MAX_IMAGES).slice(0, MAX_FILES);
+    });
+  };
+  const newAssets = () => attachments.flatMap(item => item.asset ? [item.asset] : []).slice(0, MAX_ASSETS - assets.length);
+  const attached = () => ({ imageNames: newAssets().map((_, i) => `cbgpu-image-${assets.length + i + 1}`), files: attachments.filter(item => item.text !== undefined).map(({ name, text }) => ({ name, text })), images: attachments.flatMap(item => item.image ? [item.image] : []) });
+
   const composer = (label: string, placeholder: string) => (
     <form className="rounded-3xl bg-card p-3 text-left shadow-sm ring-1 ring-foreground/10 focus-within:ring-2 focus-within:ring-primary" onSubmit={event => { event.preventDefault(); if (prompt.trim() && !busy && !otherBusy) void send(); }}>
       <label htmlFor="build-prompt" className="sr-only">{label}</label>
-      <textarea id="build-prompt" data-no-focus-ring className="w-full resize-none bg-transparent p-2 text-base outline-none" rows={started ? 2 : 4} maxLength={MAX_PROMPT} placeholder={placeholder} value={prompt} onChange={event => setPrompt(event.target.value)}
+      <textarea id="build-prompt" data-no-focus-ring className="w-full resize-none bg-transparent p-2 text-base outline-none" rows={started ? 2 : 4} placeholder={placeholder} value={prompt} onChange={event => setPrompt(event.target.value)}
         onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} />
-      <div className="flex justify-end"><Button type="submit" className="min-h-11" disabled={busy || !!otherBusy || !prompt.trim() || questions.length > 0}>{built ? '수정하기' : '만들기'}</Button></div>
+      {attachments.length > 0 && (
+        <ul className="flex flex-wrap gap-2 p-2">
+          {attachments.map((item, index) => (
+            <li key={index}><Button type="button" variant="secondary" className="min-h-11 max-w-56" aria-label={`${item.name} 빼기`} onClick={() => setAttachments(previous => previous.filter((_, i) => i !== index))}><span className="truncate">{item.name}</span><span aria-hidden="true">×</span></Button></li>
+          ))}
+        </ul>
+      )}
+      {fileError && <p role="alert" className="px-2 pb-2 text-sm text-destructive">{fileError}</p>}
+      <div className="flex justify-between gap-2">
+        <label className="flex min-h-11 cursor-pointer items-center rounded-xl px-3 text-sm font-bold ring-1 ring-foreground/10 focus-within:ring-2 focus-within:ring-primary">
+          파일 첨부
+          <input type="file" multiple className="sr-only" accept="image/*,text/*,.csv,.tsv,.json,.md,.js,.jsx,.ts,.tsx,.py,.java,.c,.cpp,.cs,.html,.css,.sql,.xml,.yml,.yaml" onChange={event => { void addFiles(event.target.files); event.target.value = ''; }} />
+        </label>
+        <Button type="submit" className="min-h-11" disabled={busy || !!otherBusy || !prompt.trim() || questions.length > 0}>{built ? '수정하기' : '만들기'}</Button>
+      </div>
     </form>
   );
 
@@ -343,7 +410,7 @@ export default function AppBuilder() {
           ? <pre className="flex-1 overflow-auto p-4 text-xs">{source}{server && `\n\n// 서버 코드 (CBGPU 실행기)\n${server}`}</pre>
           : <div className="flex flex-1 justify-center bg-muted">
               {built
-                ? <iframe title="미리보기" sandbox="allow-scripts allow-forms" srcDoc={sandboxedDocument(html, server)} className={`h-full w-full bg-white ${phone ? 'max-w-[390px]' : ''}`} />
+                ? <iframe title="미리보기" sandbox="allow-scripts allow-forms" srcDoc={sandboxedDocument(fillAssets(html, [...assets, ...newAssets()]), server)} className={`h-full w-full bg-white ${phone ? 'max-w-[390px]' : ''}`} />
                 : <p className="m-auto p-6 text-center text-sm text-muted-foreground">완성되면 여기에 보여요.</p>}
             </div>}
       </section>
