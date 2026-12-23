@@ -1,6 +1,6 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Isaac Sim</title>
 <style>html,body{margin:0;height:100%;background:#000;color:#fff;font:14px sans-serif}video{width:100%;height:100%;object-fit:contain;touch-action:none;outline:none}#out{position:fixed;left:8px;top:8px;background:#000a;padding:4px 8px}</style>
-<video id="video" autoplay playsinline muted tabindex="0"></video><div id="out">연결하는 중…</div>
+<video id="video" autoplay playsinline muted tabindex="0"></video><form id="login" hidden style="position:fixed;inset:0;display:none;place-content:center;gap:12px;background:#111827"><label for="pw">비밀번호</label><input id="pw" type="password" autocomplete="off" style="font-size:18px;padding:10px"><button style="font-size:16px;min-height:44px">들어가기</button><span id="why"></span></form><div id="out">연결하는 중…</div>
 <script>
 const config = { iceServers: [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }] };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -24,6 +24,19 @@ async function connect() {
   if (!sdp) return out.textContent = 'GPU 컴퓨터가 응답하지 않아요.';
   await pc.setRemoteDescription({ type: 'answer', sdp });
 }
+
+// From outside, ask for the password first. This computer itself goes straight in.
+let signedIn = location.hostname === '127.0.0.1';
+function open_() {
+  if (signedIn) return connect();
+  login.style.display = 'grid'; login.hidden = false; out.hidden = true;
+}
+login.onsubmit = async e => {
+  e.preventDefault();
+  const answer = await fetch('/login', { method: 'POST', body: pw.value.trim() });
+  if (!answer.ok) return why.textContent = answer.status === 429 ? '너무 많이 틀려서 잠겼어요.' : '비밀번호가 달라요.';
+  signedIn = true; login.style.display = 'none'; out.hidden = false; connect();
+};
 
 let frames = 0, bytes = 0;
 setInterval(async () => {
@@ -53,6 +66,6 @@ video.onkeydown = e => { e.preventDefault(); if (!e.repeat) send('kd ' + e.keyCo
 video.onkeyup = e => { e.preventDefault(); send('ku ' + e.keyCode); };
 video.onblur = () => send('release');
 // A hidden tab stops the transfer; coming back reconnects. The simulation keeps running.
-document.addEventListener('visibilitychange', () => { if (document.hidden) { send('release'); pc?.close(); } else connect(); });
-connect();
+document.addEventListener('visibilitychange', () => { if (document.hidden) { send('release'); pc?.close(); } else if (signedIn) connect(); });
+open_();
 </script>
