@@ -20,6 +20,8 @@ const uuid=(v:string)=>/^[a-f0-9-]{36}$/.test(v);
 async function handle(request:NextRequest,context:{params:Promise<{path:string[]}>}){
  const {path}=await context.params;
  try{
+  // The outside API and robot links are retired: CBGPU AI is building and chat only.
+  if(path[0]==='v1')return NextResponse.json({message:'외부 AI API는 더 이상 제공하지 않아요.'},{status:410});
   if(path.join('/')==='v1/robotics/agent/enroll'||path.join('/')==='v1/robotics/agent/sync'){
    if(request.method!=='POST')throw new AiFailure('Method not allowed',405);
    const value=await readJsonBody(request,3*1024*1024);if(!value||typeof value!=='object'||Array.isArray(value))throw new AiFailure('Use a JSON object');

@@ -35,3 +35,12 @@
 .cb-directory .cb-directory-tile:active{background:var(--muted)}
 @media(max-width:900px){.cb-directory.cb-directory-home .cb-directory-copy small{font-size:14px;line-height:1.5}}
 @media(prefers-reduced-motion:reduce){.cb-directory-filters button{transition:none}}
+/* Computer screens: one row per category, small buttons side by side. */
+@media (min-width:900px){
+.cb-directory:not(.cb-directory-home) .cb-directory-sections section{display:grid;grid-template-columns:11rem minmax(0,1fr);gap:1rem;align-items:start;margin:0;padding:.75rem 0;border-top:1px solid var(--border)}
+.cb-directory:not(.cb-directory-home) .cb-directory-sections h3{margin:0;padding-top:1rem;font-size:.95rem}
+.cb-directory:not(.cb-directory-home) .cb-directory-sections h3 span{display:none}
+.cb-directory:not(.cb-directory-home) .cb-directory-sections .cb-directory-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem}
+.cb-directory:not(.cb-directory-home) .cb-directory-sections .cb-directory-tile{grid-column:auto;min-height:0;padding:.75rem}
+.cb-directory:not(.cb-directory-home) .cb-directory-sections .cb-directory-copy small,.cb-directory:not(.cb-directory-home) .cb-directory-arrow,.cb-directory:not(.cb-directory-home) .cb-directory-result{display:none}
+}

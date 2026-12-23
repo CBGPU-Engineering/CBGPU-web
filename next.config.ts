@@ -1,13 +1,17 @@
 import type { NextConfig } from "next";
 
+const hostedPolicy = "sandbox allow-scripts allow-forms; default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'";
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Browsers need the GPU computer's address to share the login with it.
+  env: { NEXT_PUBLIC_CBGPU_BUILDER_URL: process.env.CBGPU_BUILDER_URL ?? '' },
   output: process.env.CBGPU_WEB_STANDALONE==='1'?'standalone':undefined,
   experimental: { proxyClientMaxBodySize: '220mb' },
   distDir: process.env.NEXT_BUILD_DIR || '.next',
   // @sparticuz/chromium ships a large native binary that Next.js's bundler
   // shouldn't try to trace/inline — it needs to stay a plain node_modules require.
-  serverExternalPackages: ['@sparticuz/chromium', 'puppeteer-core'],
+  serverExternalPackages: ['@sparticuz/chromium', 'puppeteer-core', 'esbuild'],
   images: {
     remotePatterns: [
       { protocol: 'https', hostname: 'i.namu.wiki' },
@@ -45,6 +49,18 @@ const nextConfig: NextConfig = {
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
         ],
       },
+      {
+        // Published user pages (overrides the CSP above). `sandbox` without allow-same-origin keeps them
+        // away from CBGPU storage and cookies.
+        source: '/hosted/:id',
+        headers: [{ key: 'Content-Security-Policy', value: hostedPolicy }],
+      },
+      // The same sandbox on app subdomains: header rules match the address before the rewrite.
+      ...(process.env.CBGPU_APPS_DOMAIN ? [{
+        source: '/',
+        has: [{ type: 'host' as const, value: 'app-[a-f0-9]{16}[.]' + process.env.CBGPU_APPS_DOMAIN.split('.').join('[.]') }],
+        headers: [{ key: 'Content-Security-Policy', value: hostedPolicy }],
+      }] : []),
       {
         // The Flutter app calls these same /api/* routes directly (see
         // cbgpu_app's lib/core/api_config.dart) instead of duplicating their

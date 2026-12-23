@@ -5,6 +5,9 @@ export type SharedSessionReply = {value:string|null;state:'active'|'empty'|'sign
 export type SharedSessionIntent = 'login'|'sync'|'adopt';
 export type SharedSessionTransport = (method:'GET'|'POST',value?:string|null,intent?:SharedSessionIntent)=>Promise<SharedSessionReply>;
 const TRUSTED = new Set(['cbgpu.com','www.cbgpu.com','app.cbgpu.com','student.cbgpu.com','researcher.cbgpu.com','developer.cbgpu.com','docs.cbgpu.com','arxiv.cbgpu.com','manufacturing.cbgpu.com','print.cbgpu.com','laser.cbgpu.com','localhost','127.0.0.1']);
+// The GPU computer's subdomain shares the login too. Only under .cbgpu.com, where the cookie lives.
+const builder = process.env.NEXT_PUBLIC_CBGPU_BUILDER_URL;
+if (builder && URL.canParse(builder) && new URL(builder).hostname.endsWith('.cbgpu.com')) TRUSTED.add(new URL(builder).hostname);
 const EQUIPMENT = new Set(['manufacturing.cbgpu.com','print.cbgpu.com','laser.cbgpu.com']);
 export function isSharedSessionHost(hostname:string,portalGate=false):boolean {
  const host=hostname.toLowerCase();return TRUSTED.has(host)&&!(portalGate&&EQUIPMENT.has(host));

@@ -13,7 +13,7 @@ mechanical rules live in `tests/ui-conventions.test.mts`; the rest depends on yo
 ## 1. One app, one chrome
 
 - The app (WebView) has **one frame**: a top bar with the space switcher
-  (학교생활 / 연구·개발 / 관리 / 제작 / 기상송, only the spaces a role may use) and a bottom tab
+  (홈 / 관리 / 제작 / 기상송, only the spaces a role may use; students and research share 홈) and a bottom tab
   bar that scrolls horizontally when there are many tabs. Admin is **an entry of the top switcher**,
   not a bottom-left "back" pill and not a separate site-style layout.
 - `AppSpaceFrame` / `AppAdminFrame` own that chrome. **A feature flag, role or new module must
@@ -75,7 +75,7 @@ mechanical rules live in `tests/ui-conventions.test.mts`; the rest depends on yo
 
 ## 5. Home and navigation order
 
-- The student home shows the everyday features first: 자습 신청, 시간표, 급식, 기상송, 자료 공유 as a
+- The home shows a search box and pinned buttons, everyday features first: 자습 신청, 시간표, 급식, 기상송 as a
   **compact two-column grid on phones** (never one wide card per row). The owner uses these most;
   the first screen must show as many of them as possible.
 - Anything that is not an everyday feature goes **below** them: the AI question box and its
@@ -87,7 +87,7 @@ mechanical rules live in `tests/ui-conventions.test.mts`; the rest depends on yo
 - The plain feature search stays where it was (right above the features). The AI question box is
   not the search field.
 - No category filter chips on the home (they belong to `/services`).
-- Space order in the switcher: 학교생활, 연구·개발, 관리, 제작, 기상송.
+- Space order in the switcher: 홈, 관리, 제작, 기상송. 학교생활 and 연구·개발 were merged (owner decision, 2026-12-23).
 - Usage data (accounts, sign-ins, requests, DB row counts) says the heavily used features are 기상송,
   자습, GPU, 3D print/laser and server projects. Rarely used ones (polls, preprints, file share,
   community) must not take first-screen space from them.

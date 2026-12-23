@@ -160,7 +160,6 @@ function MaterialsSession() {
       </div>
     </div>
 
-    <Link href="/ai?tool=search&scope=materials" className="inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 text-sm text-primary">의미로 자료 찾기 · AI 검색</Link>
 
     {availableTags.length > 0 && <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 segmented-tabs" role="group" aria-label="태그 필터">
       {[null, ...availableTags].map(tag => {
@@ -201,7 +200,7 @@ function MaterialsSession() {
               {material.tags.slice(0, 3).map(tag => <Badge key={tag} className="normal-case tracking-normal">#{tag}</Badge>)}
               {material.tags.length > 3 && <span className="text-sm font-bold text-muted-foreground">+{material.tags.length - 3}</span>}
             </div>
-            <Link href={'/materials/'+material.id} className="inline-flex min-h-11 items-center text-sm font-medium text-primary">자료 보기 · AI 요약 →</Link><div className="mt-auto flex items-center justify-between gap-3">
+            <Link href={'/materials/'+material.id} className="inline-flex min-h-11 items-center text-sm font-medium text-primary">자료 보기 →</Link><div className="mt-auto flex items-center justify-between gap-3">
               <span className="text-sm text-muted-foreground">{fileSize(material.size_bytes)} · {new Date(material.created_at).toLocaleDateString('ko-KR')}</span>
               <Button variant="outline" size="sm" className="gap-1.5 font-semibold text-sm" disabled={busy} onClick={() => void download(material)}>
                 {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}받기

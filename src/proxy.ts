@@ -7,6 +7,8 @@ import{isPublicBrowsingPath}from'./lib/publicPaths';
 import {scopedAccountMode} from './lib/deployAccess';
 import {manufacturingStorageReadPath} from './lib/manufacturingStoragePath';
 import {backendProxyTarget} from './lib/backendProxyTarget';
+import {appIdForHost} from './lib/appHost';
+import {gpuPageRoute} from './lib/gpuHost';
 
 const publicPages = new Set(['/', '/services', '/contact', '/download', '/privacy']);
 const catalogueLimits = new WindowRateLimiter(60, 60_000);
@@ -17,12 +19,15 @@ export function proxy(request: NextRequest) {
   if(process.env.CBGPU_DEMO==='1'){
     if(!['localhost','127.0.0.1'].includes(request.headers.get('host')?.split(':')[0]||''))return new NextResponse('Local demo only',{status:403});
     if(process.env.CBGPU_DEMO_PUBLIC_ROUTES==='1'&&(path==='/api/public'||path.startsWith('/api/public/')||path==='/api/public-assets'||path.startsWith('/api/public-assets/')))return NextResponse.next();
+    // The local model is the one integration the demo can run for real, and only when asked to.
+    if(process.env.OLLAMA_URL&&(path==='/api/build'||path==='/api/publish'||path==='/api/ask'||path==='/api/chat'||path==='/api/minecraft'||path.startsWith('/api/hosted/')||path.startsWith('/hosted/')))return NextResponse.next();
     if(path==='/api'||path.startsWith('/api/')||path.startsWith('/backend/'))return NextResponse.rewrite(new URL(request.nextUrl.pathname+request.nextUrl.search,'http://127.0.0.1:'+Number(process.env.CBGPU_DEMO_API_PORT||54329)));
     // Loopback-only visual checks can exercise the real desktop frame as well as the app.
     const mode=request.nextUrl.searchParams.get('mode')==='researcher'?'researcher':'student',desktop=request.nextUrl.searchParams.get('demo-frame')==='web';
     const adminPreview=request.nextUrl.searchParams.get('demo-frame')==='admin'&&(path==='/admin'||path.startsWith('/admin/')); // Synthetic loopback only; production does not enter this branch.
     const h=new Headers(request.headers);h.set('x-cbgpu-public-host',adminPreview?'admin.cbgpu.com':desktop?mode+'.cbgpu.com':'app.cbgpu.com');h.set('x-cbgpu-app',adminPreview||desktop?'0':'1');h.set('x-cbgpu-path',path);h.set('x-cbgpu-mode',mode);
-    const response=path==='/'?NextResponse.rewrite(new URL('/workspace'+request.nextUrl.search,request.url),{request:{headers:h}}):NextResponse.next({request:{headers:h}});
+    const home=new URL('/workspace'+request.nextUrl.search,request.url);home.protocol='http:'; // a tunnel terminates HTTPS
+    const response=path==='/'?NextResponse.rewrite(home,{request:{headers:h}}):NextResponse.next({request:{headers:h}});
     response.headers.set('Content-Security-Policy',`default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws://localhost:${Number(process.env.CBGPU_DEMO_PORT||3100)} ws://127.0.0.1:${Number(process.env.CBGPU_DEMO_PORT||3100)}; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'`);
     response.headers.set('X-Robots-Tag','noindex, nofollow');return response;
   }
@@ -41,6 +46,19 @@ export function proxy(request: NextRequest) {
   if(path==='/v1/gpu/relay'){
     if(process.env.CBGPU_GPU_NOTEBOOKS_ENABLED!=='1'||!['cbgpu.com','www.cbgpu.com'].includes(host))return new NextResponse('Not found',{status:404});
     try{const target=trustedInternalServiceUrl(process.env.CBGPU_NOTEBOOK_RELAY_URL||'http://127.0.0.1:3557',process.env.CBGPU_INTERNAL_NETWORK_MODE);target.pathname=path;target.search='';if(request.nextUrl.search)return new NextResponse('Invalid request',{status:400});const h=new Headers(request.headers);h.delete('cookie');h.delete('authorization');h.delete('x-cbgpu-note-edge');return NextResponse.rewrite(target,{request:{headers:h}})}catch{return new NextResponse('Notebook unavailable',{status:503})}
+  }
+  // With two computers, the GPU features live on their own subdomain (docs/GPU-COMPUTER.md).
+  const gpu=['GET','HEAD'].includes(request.method)?gpuPageRoute(process.env.CBGPU_BUILDER_URL,process.env.CBGPU_MAIN_URL,host,path,request.nextUrl.search):null;
+  if(gpu){
+    if('redirect' in gpu)return NextResponse.redirect(gpu.redirect,307);
+    const url=request.nextUrl.clone();url.protocol='http:';url.pathname=gpu.rewrite;return NextResponse.rewrite(url);
+  }
+  // A published app's subdomain serves that app and its data only, never the rest of the site.
+  const appId=appIdForHost(rawHost,process.env.CBGPU_APPS_DOMAIN);
+  if(appId){
+    if(path.startsWith('/api/hosted/'+appId+'/'))return NextResponse.next();
+    if(path!=='/')return new NextResponse('Not found',{status:404});
+    const url=request.nextUrl.clone();url.protocol='http:';url.pathname='/hosted/'+appId;return NextResponse.rewrite(url);
   }
   const manufacturingHost=['manufacturing.cbgpu.com','print.cbgpu.com','laser.cbgpu.com'].includes(host);
   if((path==='/api/public-assets'||path.startsWith('/api/public-assets/'))&&!['cbgpu.com','www.cbgpu.com','app.cbgpu.com','student.cbgpu.com','researcher.cbgpu.com','developer.cbgpu.com'].includes(host))return new NextResponse('Not found',{status:404});

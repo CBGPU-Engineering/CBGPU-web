@@ -10,7 +10,9 @@ import {aiUpstreamOrigin} from './aiUpstream';
 
 export class AiFailure extends Error{constructor(message:string,public status=400){super(message)}}
 const writes=new WindowRateLimiter(35,60_000),reads=new WindowRateLimiter(180,60_000);
-const origins=new Set([...workspaceOrigins,'https://arxiv.cbgpu.com','https://docs.cbgpu.com']);
+const origins=new Set([...workspaceOrigins,'https://arxiv.cbgpu.com','https://docs.cbgpu.com',
+ // The builder's own subdomain.
+ ...[process.env.CBGPU_BUILDER_URL].flatMap(value=>value&&URL.canParse(value)?[new URL(value).origin]:[])]);
 export async function aiInternal(path:string,owner:string,method='GET',body?:unknown,stream?:ReadableStream<Uint8Array>|null,query=''){
  const key=(await readFile('/home/cbgpu/.config/cbgpu-ai-internal-key','utf8')).trim();
  const headers:Record<string,string>={'x-cbgpu-ai-key':key,'x-cbgpu-owner':owner,'Content-Type':stream?'application/octet-stream':'application/json'};
