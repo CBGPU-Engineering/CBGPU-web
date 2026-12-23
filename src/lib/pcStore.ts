@@ -2,7 +2,7 @@ import 'server-only';
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { activeAt, type Booking } from './pcRules';
+import type { Booking } from './pcRules';
 
 // One small file on the GPU computer; the site is a single process there.
 const file = () => process.env.CBGPU_PC_BOOKINGS || path.join(/*turbopackIgnore: true*/ homedir(), '.cbgpu-pc', 'bookings.json');
@@ -30,18 +30,6 @@ export function changeBookings<T>(change: (list: Booking[]) => { list: Booking[]
   });
   queue = run.catch(() => {});
   return run;
-}
-
-/**
- * While someone is booked at the computer the GPU is theirs: the AI keeps answering from RAM on the
- * CPU, with a smaller model. Returns what to override in an Ollama request, or null when it is free.
- */
-export async function pcLoad() {
-  if (!activeAt(await bookings().catch(() => []), Date.now())) return null;
-  const model = process.env.OLLAMA_BOOKED_MODEL || 'gpt-oss:20b';
-  return (options: Record<string, number>) => ({
-    model, keep_alive: '5m', think: model.startsWith('gpt-oss') ? 'low' : false, options: { ...options, num_gpu: 0 },
-  });
 }
 
 // Each booking gets one folder for its work. It is deleted when the booking ends or is cancelled.
