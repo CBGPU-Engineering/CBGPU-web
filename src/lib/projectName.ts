@@ -15,7 +15,7 @@ export async function nameProject(request: string, source: string): Promise<stri
   const options = { num_ctx: 32_768, num_predict: 600, temperature: 0.2 };
   try {
     const response = await fetch(host + '/api/chat', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(60_000),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(180_000),
       body: JSON.stringify({
         model, stream: false, keep_alive: '30m', think: model.startsWith('gpt-oss') ? 'low' : false, options,
         ...(await pcLoad())?.(options),

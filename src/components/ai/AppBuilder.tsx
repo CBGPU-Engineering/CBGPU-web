@@ -9,7 +9,7 @@ import { supabase } from '@/lib/supabase';
 import PcSlowNotice from './PcSlowNotice';
 
 type Version = { source: string; html: string; server?: string };
-type Message = { from: 'me' | 'ai'; text: string };
+type Message = { from: 'me' | 'ai'; text: string; by?: string };
 
 const blank = builderTemplates.find(item => item.id === 'blank') ?? builderTemplates[0];
 const EXAMPLES = [
@@ -30,17 +30,23 @@ export default function AppBuilder() {
   const [view, setView] = useState<'preview' | 'code'>('preview');
   const [phone, setPhone] = useState(false);
   const [published, setPublished] = useState<{ id: string; url: string } | null>(null);
-  const [projects, setProjects] = useState<{ id: string; title: string; updated: number }[]>([]);
+  const [projects, setProjects] = useState<{ id: string; title: string; updated: number; shared?: boolean }[]>([]);
+  const [team, setTeam] = useState<{ mine: boolean; code: string | null; shared: boolean }>({ mine: true, code: null, shared: false });
+  const [otherBusy, setOtherBusy] = useState<string | null>(null);
+  const [joinCode, setJoinCode] = useState('');
+  const [me, setMe] = useState('친구');
+  // Set while showing what was just loaded, so it is not saved straight back.
+  const loaded = useRef(false);
   const [saveError, setSaveError] = useState('');
   const [current, setCurrent] = useState<string | undefined>(undefined);
   const [listOpen, setListOpen] = useState(false);
-  const work = useRef<{ id?: string; name?: string }>({});
+  const work = useRef<{ id?: string; name?: string; rev?: number }>({});
   const saving = useRef(Promise.resolve());
   const { source, html, server = '' } = history[history.length - 1];
   const started = messages.length > 0;
   const built = history.length > 1;
 
-  const say = (from: Message['from'], text: string) => setMessages(previous => [...previous, { from, text }]);
+  const say = (from: Message['from'], text: string) => setMessages(previous => [...previous, { from, text, by: from === 'me' ? me : undefined }]);
 
   const post = async (url: string, body: object) => {
     const { data: { session } } = await supabase.auth.getSession();
@@ -53,24 +59,65 @@ export default function AppBuilder() {
     if (!session) return null;
     const response = await fetch('/api/projects' + query, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: body && JSON.stringify(body) });
     const data = await response.json();
+    if (data.stale) return data;
     if (!response.ok) throw new Error(data.message || '저장한 작업을 처리하지 못했어요.');
     return data;
   }, []);
 
   const refresh = useCallback(() => api('').then(data => data && setProjects(data.projects)).catch(() => {}), [api]);
   useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    void supabase.auth.getSession().then(({ data: { session } }) => {
+      const meta = session?.user.user_metadata;
+      setMe(String(meta?.name || meta?.full_name || meta?.nickname || '친구').slice(0, 20));
+    });
+  }, []);
+
+  // Shows saved work on screen. Returns false if it could not be read.
+  const load = useCallback(async (id: string) => {
+    const data = await api('?id=' + id);
+    if (!data || data.app) return false;
+    if (work.current.id !== id) return false;
+    work.current = { id, name: data.name, rev: data.rev };
+    loaded.current = true;
+    setHistory(data.history);
+    setPublished(data.published);
+    setMessages(data.messages);
+    setTeam({ mine: data.mine, code: data.code, shared: data.shared });
+    setOtherBusy(data.busy);
+    return true;
+  }, [api]);
+
+  // Working together: look for the others' changes every few seconds.
+  useEffect(() => {
+    if (!current || busy) return;
+    const timer = setInterval(async () => {
+      const mine = work.current;
+      if (!mine.id || document.hidden) return;
+      const data = await api(`?id=${mine.id}&rev=${mine.rev}`).catch(() => null);
+      if (!data || mine !== work.current) return;
+      setOtherBusy(data.busy);
+      if (!data.same) await load(mine.id).catch(() => {});
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [current, busy, api, load]);
 
   // Saved after every change, one at a time so the first save's id is reused.
   useEffect(() => {
+    if (loaded.current) { loaded.current = false; return; }
     if (!messages.length) return;
     const title = messages.find(message => message.from === 'me')?.text ?? messages[0].text;
     const mine = work.current;
     saving.current = saving.current.then(async () => {
-      const data = await api('', { id: mine.id, name: mine.name, title, history, messages, published });
-      if (data) { mine.id = data.id; mine.name = data.name; if (mine === work.current) setCurrent(data.id); await refresh(); }
+      const data = await api('', { id: mine.id, rev: mine.rev, name: mine.name, title, history, messages, published });
+      if (data?.stale) {
+        if (mine === work.current && mine.id) { await load(mine.id); setSaveError('다른 사람이 먼저 바꿔서 최신 내용을 불러왔어요.'); }
+        return;
+      }
+      if (data) { mine.id = data.id; mine.name = data.name; mine.rev = data.rev; if (mine === work.current) setCurrent(data.id); await refresh(); }
       setSaveError('');
     }).catch(() => setSaveError('저장하지 못했어요. 필요한 것은 내려받아 주세요.'));
-  }, [history, messages, published, api, refresh]);
+  }, [history, messages, published, api, refresh, load]);
 
   const open = (project: { id: string; title: string }) => attempt(async () => {
     setListOpen(false); setQuestions([]); setPrompt('');
@@ -80,16 +127,15 @@ export default function AppBuilder() {
       // Published before saving existed: only the finished page is left.
       work.current = {};
       setCurrent(project.id);
+      setTeam({ mine: true, code: null, shared: false }); setOtherBusy(null);
       const version = { source: data.app.html, html: data.app.html, server: data.app.server };
       setHistory([{ source: blank.html, html: blank.html }, version]);
       setPublished(data.app.published);
       setMessages([{ from: 'ai', text: `‘${project.title}’ 앱을 열었어요. 바꾸고 싶은 것을 말해 주세요.` }]);
     } else {
-      work.current = { id: project.id, name: data.name };
+      work.current = { id: project.id };
       setCurrent(project.id);
-      setHistory(data.history);
-      setPublished(data.published);
-      setMessages(data.messages);
+      await load(project.id);
     }
   }, '열지 못했어요.');
 
@@ -98,6 +144,39 @@ export default function AppBuilder() {
     setCurrent(undefined); setListOpen(false);
     setHistory([{ source: blank.html, html: blank.html }]);
     setMessages([]); setQuestions([]); setPublished(null); setPrompt(''); setSaveError('');
+    setTeam({ mine: true, code: null, shared: false }); setOtherBusy(null);
+  };
+
+  const join = () => attempt(async () => {
+    const data = await api('', { action: 'join', code: joinCode });
+    if (!data) throw new Error('로그인이 필요해요.');
+    setJoinCode(''); setListOpen(false); setQuestions([]);
+    work.current = { id: data.id };
+    setCurrent(data.id);
+    await load(data.id);
+    await refresh();
+  }, '들어가지 못했어요.');
+
+  const invite = () => attempt(async () => {
+    await saving.current;
+    const data = await api('', { action: 'invite', id: work.current.id });
+    if (data) setTeam({ mine: true, code: data.code, shared: true });
+    await refresh();
+  }, '초대 코드를 만들지 못했어요.');
+
+  const stopSharing = () => attempt(async () => {
+    await api('', { action: 'stop', id: work.current.id });
+    setTeam({ mine: true, code: null, shared: false });
+    await refresh();
+  }, '함께하기를 끝내지 못했어요.');
+
+  // While one person builds, the others wait.
+  const alone = (run: () => Promise<void>) => async () => {
+    const id = work.current.id;
+    if (!id) return run();
+    await api('', { action: 'busy', id, on: true, by: me });
+    try { await run(); await new Promise(done => setTimeout(done, 0)); await saving.current; }
+    finally { await api('', { action: 'busy', id, on: false, by: me }).catch(() => {}); }
   };
 
   const attempt = async (work: () => Promise<void>, fallback: string) => {
@@ -131,7 +210,7 @@ export default function AppBuilder() {
     say('ai', `${built ? '고쳤어요' : '만들었어요'}. ${result.seconds}초 걸렸고, ${result.note}`);
   };
 
-  const send = () => attempt(async () => {
+  const send = () => attempt(alone(async () => {
     const request = prompt.trim();
     say('me', request);
     setPrompt('');
@@ -144,18 +223,18 @@ export default function AppBuilder() {
     setQuestions(data.questions);
     setAnswers({});
     say('ai', '만들기 전에 몇 가지만 알려주세요. 고르지 않은 것은 알아서 정할게요.');
-  }, '만들지 못했어요.');
+  }), '만들지 못했어요.');
 
-  const answer = () => attempt(async () => {
+  const answer = () => attempt(alone(async () => {
     const request = messages.find(message => message.from === 'me')!.text;
     const chosen = questions.flatMap((item, index) => answers[index] ? [`${item.question} ${answers[index]}`] : []);
     setQuestions([]);
     say('me', chosen.length ? chosen.join('\n') : '알아서 정해 주세요.');
     await build([request, ...chosen].join('\n').slice(0, MAX_PROMPT * 2));
-  }, '만들지 못했어요.');
+  }), '만들지 못했어요.');
 
   const publish = () => attempt(async () => {
-    const response = await post('/api/publish', { html, server, id: published?.id });
+    const response = await post('/api/publish', { html, server, id: published?.id, project: work.current.id });
     const data = await response.json();
     if (!response.ok) throw new Error(data.message || '배포하지 못했어요.');
     setPublished({ id: data.id, url: data.url || location.origin + data.path });
@@ -171,11 +250,11 @@ export default function AppBuilder() {
   };
 
   const composer = (label: string, placeholder: string) => (
-    <form className="rounded-3xl bg-card p-3 text-left shadow-sm ring-1 ring-foreground/10 focus-within:ring-2 focus-within:ring-primary" onSubmit={event => { event.preventDefault(); if (prompt.trim() && !busy) void send(); }}>
+    <form className="rounded-3xl bg-card p-3 text-left shadow-sm ring-1 ring-foreground/10 focus-within:ring-2 focus-within:ring-primary" onSubmit={event => { event.preventDefault(); if (prompt.trim() && !busy && !otherBusy) void send(); }}>
       <label htmlFor="build-prompt" className="sr-only">{label}</label>
       <textarea id="build-prompt" data-no-focus-ring className="w-full resize-none bg-transparent p-2 text-base outline-none" rows={started ? 2 : 4} maxLength={MAX_PROMPT} placeholder={placeholder} value={prompt} onChange={event => setPrompt(event.target.value)}
         onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} />
-      <div className="flex justify-end"><Button type="submit" className="min-h-11" disabled={busy || !prompt.trim() || questions.length > 0}>{built ? '수정하기' : '만들기'}</Button></div>
+      <div className="flex justify-end"><Button type="submit" className="min-h-11" disabled={busy || !!otherBusy || !prompt.trim() || questions.length > 0}>{built ? '수정하기' : '만들기'}</Button></div>
     </form>
   );
 
@@ -190,11 +269,17 @@ export default function AppBuilder() {
           <li key={item.id}>
             <Button type="button" variant={item.id === current ? 'secondary' : 'ghost'} aria-current={item.id === current ? 'page' : undefined} className="h-auto min-h-11 w-full justify-start py-2" disabled={busy} onClick={() => open(item)}>
               <span className="min-w-0 truncate">{item.title}</span>
+              {item.shared && <span className="ml-auto shrink-0 pl-2 text-xs text-muted-foreground">함께</span>}
             </Button>
           </li>
         ))}
         {!projects.length && <li className="px-2 py-3 text-sm text-muted-foreground">만든 것이 여기에 쌓여요.</li>}
       </ul>
+      <form className={`${listOpen ? 'flex' : 'hidden'} mt-2 gap-2 lg:flex`} onSubmit={event => { event.preventDefault(); if (joinCode.trim() && !busy) void join(); }}>
+        <label htmlFor="join-code" className="sr-only">초대 코드</label>
+        <input id="join-code" className="min-h-11 min-w-0 flex-1 rounded-xl bg-card px-3 text-base ring-1 ring-foreground/10" placeholder="초대 코드" autoComplete="off" value={joinCode} onChange={event => setJoinCode(event.target.value)} />
+        <Button type="submit" variant="outline" className="min-h-11" disabled={busy || !joinCode.trim()}>참여</Button>
+      </form>
     </nav>
   );
 
@@ -212,10 +297,18 @@ export default function AppBuilder() {
     <div className="mx-auto grid w-full max-w-[1600px] gap-3 p-3 lg:h-[calc(100dvh-11rem)] lg:grid-cols-[380px_1fr]">
       <section aria-label="대화" className="flex min-h-0 flex-col gap-3">
         <PcSlowNotice />
+        {current && built && team.mine && (team.code
+          ? <div className="rounded-2xl bg-card p-3 text-sm ring-1 ring-foreground/10">
+              <p>친구에게 이 초대 코드를 알려주세요.</p>
+              <p className="my-1 select-all font-mono text-xl font-bold">{team.code}</p>
+              <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={stopSharing}>함께하기 끝내기</Button>
+            </div>
+          : <Button type="button" variant="outline" className="min-h-11 shrink-0" disabled={busy} onClick={invite}>함께 만들기</Button>)}
+        {otherBusy && <p role="status" className="text-sm font-bold">{otherBusy} 님이 만드는 중이에요. 끝나면 여기에 보여요.</p>}
         {saveError && <p role="alert" className="text-sm font-bold text-destructive">{saveError}</p>}
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto" aria-live="polite">
           {messages.map((message, index) => (
-            <p key={index} className={`w-fit max-w-[92%] whitespace-pre-line rounded-2xl px-4 py-2 text-sm ${message.from === 'me' ? 'ml-auto bg-primary text-primary-foreground' : 'bg-card ring-1 ring-foreground/10'}`}>{message.text}</p>
+            <p key={index} className={`w-fit max-w-[92%] whitespace-pre-line rounded-2xl px-4 py-2 text-sm ${message.from === 'me' ? 'ml-auto bg-primary text-primary-foreground' : 'bg-card ring-1 ring-foreground/10'}`}>{message.by && team.shared && <span className="block text-xs font-bold opacity-80">{message.by}</span>}{message.text}</p>
           ))}
           {questions.map((item, index) => (
             <fieldset key={item.question} className="rounded-2xl bg-card p-3 ring-1 ring-foreground/10">
@@ -241,9 +334,9 @@ export default function AppBuilder() {
             <Button type="button" className="min-h-11" variant="ghost" aria-pressed={phone} onClick={() => setPhone(value => !value)}>{phone ? '넓게 보기' : '휴대폰'}</Button>
           </div>
           <div className="flex flex-wrap gap-1">
-            <Button type="button" className="min-h-11" variant="ghost" disabled={busy || !built} onClick={() => { setHistory(previous => previous.slice(0, -1)); say('ai', '이전 화면으로 되돌렸어요.'); }}>되돌리기</Button>
+            <Button type="button" className="min-h-11" variant="ghost" disabled={busy || !!otherBusy || !built} onClick={() => { setHistory(previous => previous.slice(0, -1)); say('ai', '이전 화면으로 되돌렸어요.'); }}>되돌리기</Button>
             <Button type="button" className="min-h-11" variant="ghost" disabled={busy || !built} onClick={download}>내려받기</Button>
-            <Button type="button" className="min-h-11" disabled={busy || !built} onClick={publish}>{published ? '다시 배포' : '배포하기'}</Button>
+            <Button type="button" className="min-h-11" disabled={busy || !!otherBusy || !built} onClick={publish}>{published ? '다시 배포' : '배포하기'}</Button>
           </div>
         </div>
         {view === 'code'
