@@ -367,15 +367,6 @@ export const guides:Guide[] = [
     {title:'학년도 전환',body:"학교 관리의 학년도 메뉴에서 지원 여부를 확인하고 대상 학년도와 계정을 미리 봐요. 대상 학교·학년도·인원과 백업 준비를 확인한 뒤 최종 실행하세요. 대상 정보가 달라지면 다시 조회해야 하며, 같은 학교·학년도는 중복 실행할 수 없어요. 충북과학고는 1·2학년이 새 학번 확인 대기로, 3학년은 외부 소속 유형으로 바뀌어요. 다른 학교의 학번 규칙은 별도 지원 여부를 먼저 확인하세요. 개인 프로젝트와 계정은 삭제하지 않아요."},
     {title:'기능과 GPU',body:"사용할 수 있는 공통 기능과 해당 학교에 허용된 전용 기능만 설정할 수 있어요. 기능을 끄는 것은 기존 데이터를 삭제하는 작업이 아니에요. GPU 미연결은 정상 상태이며, 서버 연결만으로 외부 GPU 공유가 켜지지 않아요."}
   ],related:['schools','school-setup']},
-  {slug:'contest-api',title:'외부 서비스 대회 참가 API',description:"외부 앱과 에이전트에서 본인 계정으로 대회 신청 양식을 조회하고 참가 신청·조회·취소를 처리해요.",category:'community',features:['/contests/api'],keywords:['api','zero','자동 신청','contest','외부 서비스'],sections:[
-    {title:'연결 주소와 지원 범위',body:'Base URL은 https://cbgpu.com/api/ai/v1/contests 입니다. 하나의 참가 신청 URL을 요구하는 도구에는 아래 CBGPU_CONTEST_ENDPOINT를 지정하세요. 이 API는 참가자용이에요. 주최자 명의로 대회를 생성·수정하거나 다른 사람을 대신 신청·승인하는 API는 제공하지 않아요.',code:'CBGPU_CONTEST_ENDPOINT=https://cbgpu.com/api/ai/v1/contests/register'},
-    {title:'대회 연동 키 만들기',body:"대회 목록의 외부 서비스 연동에서 이름, 허용할 대회와 조회·신청·취소 권한을 선택해요. 기본 30일, 최대 90일이며 대회는 최대 100개를 지정해요. 키는 한 번만 표시하고 서버에는 해시만 저장해요. 발급한 로그인 세션에 연결되므로 로그아웃·세션 회수 시에도 사용할 수 없게 돼요. 필요 없으면 같은 화면에서 폐기하세요.",links:[{label:'연동 키 발급·관리',href:'https://cbgpu.com/contests/api'}]},
-    {title:'Bearer 인증',body:"발급한 cbgpu_ct_ 연동 키를 Authorization: Bearer 헤더로 보내요. 이 키는 지정한 대회와 선택한 기능만 허용해요. AI 추론용 cbgpu_ai_ 키는 사용할 수 없어요. 직접 인증을 구현하는 앱은 CBGPU access_token도 사용할 수 있으며 만료 시 기존 인증 클라이언트로 갱신해요. 연동 키 발급·조회·폐기는 로그인 access_token으로만 가능해요. 비밀번호·토큰은 공개 코드나 URL에 넣지 않아요."},
-    {title:'대회와 필수 질문 먼저 확인',body:"GET /는 공개 대회를 조회해요. limit은 1–100, offset은 0–10000예요. GET /{contest_id}는 대회 상세, GET /{contest_id}/form은 참가 양식과 기간·팀 설정을 반환해요. answers의 키는 질문 ID예요. 단답·서술·선택형은 문자열, 복수 선택은 문자열 배열, 동의 항목은 불리언으로 작성해요. 필수 질문과 유효한 선택지는 웹과 같은 규칙으로 검증돼요.",code:'curl --fail-with-body "https://cbgpu.com/api/ai/v1/contests/CONTEST_UUID/form" \\\n  -H "Authorization: Bearer $CBGPU_CONTEST_TOKEN"'},
-    {title:'개인 참가 신청',body:"POST /register에 contest_id와 참가 정보를 JSON으로 보내요. 특정 대회 주소 POST /{contest_id}/registrations도 지원하며 이 경우 본문에서 contest_id를 생략해요. 성공 시 201과 registration을 반환해요. status가 confirmed인지, pending 또는 waitlisted인지 반드시 확인하세요. 신청 성공이 승인 완료를 의미하지는 않아요.",code:'curl --fail-with-body "$CBGPU_CONTEST_ENDPOINT" \\\n  -H "Authorization: Bearer $CBGPU_CONTEST_TOKEN" \\\n  -H "Content-Type: application/json" \\\n  --data \'{"contest_id":"CONTEST_UUID","attendee_name":"Your name","kind":"individual","answers":{}}\''},
-    {title:'팀 참가와 개인 랜덤 배정',body:"새 팀은 kind: team_create와 team_name을, 기존 팀 합류는 kind: team_join과 UUID 형식 join_code를 보내요. 팀원마다 본인 세션으로 신청해야 하며 다른 user_id를 본문에 넣을 수 없어요. 팀전에서 개인 신청이 허용된 경우 kind: individual로 신청하면 기존 마감 후 랜덤 팀 배정에 포함돼요. 팀 인원·초대 코드·정원·승인·대기열 규칙은 웹과 동일해요.",code:'{"contest_id":"CONTEST_UUID","attendee_name":"Your name","kind":"team_create","team_name":"Our team","answers":{}}'},
-    {title:'내 신청 확인·취소와 재시도',body:"GET /{contest_id}/registrations/me로 본인 신청을 확인하고, DELETE 같은 주소로 본인 신청만 취소해요. 응답을 받지 못한 신청은 먼저 GET으로 접수 여부를 확인하세요. 중복 신청은 409이며 신청 시작 전·마감 후·정원 초과도 서버에서 차단돼요. 401은 세션 확인·갱신, 403은 권한 확인, 429는 잠시 후 재시도가 필요해요. 신청 쓰기는 분당 20회, 읽기는 120회이며 로그인 인증은 계정별, 연동 키는 키별로 제한돼요. JSON 본문은 256 KiB까지예요. 브라우저 호출도 Bearer 인증을 명시하며 쿠키만으로 신청하지 않아요."},
-  ],related:['contests','profile']},
   {slug:'deployment-mcp',title:'Codex · Claude Code 배포 MCP',description:"에이전트에게 설치를 맡기고 CBGPU 프론트·서버·Compose를 바로 배포해요.",category:'deploy',features:[],keywords:['mcp','codex','claude','에이전트'],sections:[
     {title:'에이전트에게 설치 맡기기',body:"먼저 아래 프롬프트를 내 컴퓨터에서 사용하는 코딩 에이전트에게 전달하세요. 배포 화면 상단에서도 같은 프롬프트를 복사할 수 있어요.",code:deploymentMcpPrompt},
     {title:'로그인',body:"Node.js 22 이상과 승인된 CBGPU 계정이 필요해요. 비밀번호는 대화형 터미널에서 직접 입력하세요. 비밀번호를 채팅·설정에 넣지 마세요. Google 전용 계정은 먼저 비밀번호 찾기로 계정 비밀번호를 설정해야 해요.",code:deploymentMcpRun+' login'},
@@ -385,23 +376,16 @@ export const guides:Guide[] = [
     {title:'권한과 연결 해제',body:"기존 프로젝트 소유자·공동작업자 권한을 그대로 적용해요. MCP는 배포 기능만 제공하고 환경변수 비밀값을 반환하지 않아요. 소유자·편집자는 set_environment로 변수를 추가·수정·삭제하거나 set_environment_from_file로 지정한 로컬 .env 파일을 가져올 수 있어요. 변수 값은 결과에 표시하지 않고 기존 값과 시스템 설정을 보존해요. CLI의 env list/set/unset도 지원해요. 변경 후 재배포해야 적용돼요. 로그인 세션은 로컬 비공개 파일에 저장·자동 갱신되며, logout은 이 MCP 세션만 종료해요.",code:deploymentMcpRun+' logout',links:[{label:'MCP 전체 문서와 소스',href:'https://github.com/CBGPU-Engineering/CBGPU-mcp'}]},
   ],related:['frontend-deployment','server-deployment']},
 
-  {slug:'ai',title:'CBGPU AI · 전사·검색·GPU 작업',description:"학교 유휴 GPU에서 텍스트·음성·자료를 처리하고 Python 작업과 AI API를 이용해요.",category:'research',features:['/ai','/ai/chat','/ai/cli','/ai/agents'],sections:[
-    {title:'홈에서 CBGPU에 물어보기',body:"학생·연구자·앱 홈의 AI 검색창에서 기능 사용법, 급식·시간표, 본인의 자습·GPU 예약·제작 신청·배포 현황과 열람 가능한 자료를 질문해요. 질문마다 관련 정보를 다시 읽고 확인 시각과 출처 화면 링크를 표시해요. 예를 들어 오늘 점심, 내 프린팅 신청 상태, 서버 배포 방법을 물을 수 있어요. 짧은 후속 질문과 AI에서 이어서 대화를 지원해요. 조회 오류나 오래된 자료라는 안내가 보이면 출처 화면에서 최신 내용을 확인해 주세요. 급식과 학교 소식은 원본 서비스의 캐시 주기가 있고, 검색 결과는 최근 기록·발췌로 한정돼요."},
-    {title:'통합 AI',body:"CBGPU AI는 /ai에서 이용해요. 같은 사이드바에서 대화, 프롬프트 최적화, 음성 전사, 자료 검색, GPU 작업, API와 CLI 안내를 선택해요. 학생·연구자 홈과 앱 하단 AI 버튼에서 바로 열 수 있어요. 왼쪽 목록에서 새 대화, 검색, 이름 변경과 삭제를 할 수 있고 휴대폰에서는 왼쪽 위 버튼으로 목록을 열어요. 대화는 내 계정에 저장되므로 다른 기기에서도 이어갈 수 있어요. 글·코드 답변을 복사하고 생성을 중지할 수 있어요. 데스크톱은 Enter로 전송하고 Shift+Enter로 줄을 바꾸며, 휴대폰에서는 전송 버튼을 눌러요. 긴 대화는 최근 메시지 중심으로 답해요. 답변은 생성되는 대로 실시간 표시돼요. 웹 검색을 켜면 질문을 검색엔진에 보내 공개 자료와 출처를 함께 참고해요. 전사·자료 검색은 같은 AI 사이드바에서 선택하세요."},
-    {title:'어디서 사용하나요?',body:"전체 서비스 → CBGPU AI에서 텍스트·음성 전사·자료 검색·GPU 작업·개발 API를 선택해요. 연구노트, 논문 초록, 공유자료 상세, 배포 로그에도 AI 버튼이 있어요. 자료는 외부 AI API에 보내지 않고 CBGPU 서버에서 처리해요."},
-    {title:'GPU 예약 우선',body:"공용 작업은 현재 예약 및 5분 이내 시작할 예약을 제외하고, 사용자 GPU 프로세스가 없는 GPU 한 개에서 순차 실행해요. 예약·사용자 프로세스가 확인되거나 예약 정보를 읽지 못하면 공용 작업을 중단하고 재대기해요. 검사 간격과 종료 시간 동안 짧은 지연이 있을 수 있어요. 학생 Jupyter 컨테이너를 초기화하거나 중단하지 않아요."},
-    {title:'파일 첨부·OCR·음성 전사',body:"AI 대화에서는 PDF·이미지·CSV·텍스트를 파일당 8MB, 최대 3개 첨부해요. 파일 선택 직후 업로드·문서 읽기·준비 완료 상태를 확인하고, 내용 확인으로 인식 텍스트를 열 수 있어요. 이미지 붙여넣기와 파일 끌어놓기도 지원해요. 글자가 흐리거나 일부만 읽은 경우 표시해요. 음성 또는 동영상 파일(최대 200 MB)을 선택하면 텍스트와 SRT 자막을 받아요. 전사 진행은 저장되며 중단 후 이어서 처리해요. 공유자료 상세의 AI 요약은 PDF·텍스트를 지원하며 스캔 PDF와 PNG·JPEG·WebP·TIFF 이미지는 이 서버에서 한국어·영어 OCR로 글자를 읽어요. 긴 문서는 앞 100페이지의 추출 텍스트 중 모델 문맥 길이 안에서 처리하며, 일부만 읽었을 때 표시해요. 결과는 원문과 확인한 뒤 복사·다운로드하거나 비공개 연구노트로 저장하세요."},
-    {title:'의미로 자료 검색',body:"본인이 열람할 수 있는 연구노트 본문, 공유자료와 공개 논문의 제목·태그·추출 가능한 파일 본문, 사용 문서를 검색해요. 준비가 끝난 공유 PDF·텍스트와 게시된 논문을 주기적으로 읽어 본문을 색인해요. 이미지 전용 PDF는 본문을 추출하지 못해 제목·메타데이터만 검색돼요. 파일당 앞 100페이지와 최대 20만 글자를 처리해요. 최근 노트·자료·논문을 합쳐 최대 500개 후보를 의미와 키워드로 정렬하며, 결과를 조회할 때 현재 열람 권한을 다시 확인해요. 비공개 노트는 소유자만 검색해요."},
-    {title:'Python GPU 작업',body:"Python 코드를 입력하거나 ZIP(업로드 200 MB, 압축 해제 후 2 GB, 최대 10,000파일)을 올리고 실행 파일을 선택해요. 실행 환경과 자원 한도는 GPU 작업 화면의 현재 안내를 확인해 주세요. 인터넷 연결 없이 실행해요. 작업 폴더 /workspace는 중단 후에도 유지해요. /workspace/output에 결과를 쓰면 다운로드할 수 있어요. 학습을 이어가려면 체크포인트를 저장하고 재실행 시 읽도록 코드를 작성하세요. 대기열 예제에 SIGTERM 처리와 체크포인트가 있어요. 누적 실행 시간은 1–120분이에요."},
-    {title:'프롬프트 최적화',body:"AI 사이드바의 프롬프트 최적화를 선택하고 초안을 입력하세요. 목적·맥락·출력 형식·제약·검증 기준을 정리한 개선안을 만들어요. 제공하지 않은 정보는 자리표시자로 남기며 원래 의도를 바꾸지 않도록 요청해요. 결과를 복사하거나 대화 입력창으로 가져올 수 있고, 작성 중인 입력이 있으면 교체 전에 확인해요. 최적화 결과도 내 작업에서 다시 열 수 있어요."},
-    {title:'개인 에이전트',body:'AI → 개인 에이전트에서 OpenClaw나 Hermes 설치 도우미를 받거나 Linux 서버용 설치 프롬프트를 만들어요. 웹에서 입력한 API 키와 Telegram 봇 토큰은 비밀 설정 파일로 내려받아요.'},
-    {title:'CLI 코딩 에이전트',body:"AI → CLI 코딩 도구에서 설치해요. Node.js 22 이상에서 npm install -g github:CBGPU-Engineering/OpenCode-for-CBGPU 를 실행하고, 웹에서 만든 API 키로 cbgpu login 후 프로젝트 폴더에서 cbgpu 를 실행하세요. OpenCode 기반 에이전트이며 기본 Coder 모델, Chat, Pro, GPT-OSS 모델을 고를 수 있어요. 코드와 도구 결과는 추론을 위해 학교 서버에 전송되지만 파일 수정과 셸 명령은 자신의 컴퓨터에서 승인 후 실행돼요. 외부 유료 모델로 자동 전환하지 않아요. cbgpu logout은 로컬 키를 지우며 서버 키 폐기는 API 화면에서 해요."},
-    {title:'Robotics · 로봇 연결',body:"AI 사이드바의 Robotics에서 가상 로봇의 계획을 체험하고 운영체제별 설치 명령과 통합 프롬프트를 복사해요. 운영체제별 안내에서 현재 SDK 설치 명령을 확인해 주세요. 다른 언어와 OS는 HTTPS API로 연결해요. API 키를 로봇 컴퓨터 환경변수에 보관하고 cbgpu-robotics plan 명령으로 계획을 만들어요. 기본은 모의 실행이며 실제 동작에는 기존 드라이버를 연결한 로컬 어댑터, 현장 검증, 로컬 활성화·승인이 필요해요. POST /v1/robotics/plans로 비동기 계획을 만들고 GET /v1/robotics/plans/{id}로 확인해요. 비상정지·장애물 회피·센서 최신성은 로봇 내부에서 검사하며 최대 6단계·60초, 관측 후 120초 이내 계획만 허용해요. 현재는 텍스트와 구조화 센서 정보 기반이며 카메라 영상을 직접 이해하는 모델은 포함하지 않아요. 계획 체험은 가상 로봇이에요. 실제 기기는 원격 지도에서 등록하고 라즈의 cbgpu-robotics connect 숨김 입력으로 연결해요. agent를 켜 두면 생성 중인 SLAM 지도·위치와 선택적 JPEG 미리보기가 표시돼요. 원격 제어를 시작한 후 알려진 빈 공간을 찍어 목표를 보내며, 실제 이동에는 라즈베리파이의 로컬 검증·활성화와 --allow-navigation이 필요해요. 상단 정지 버튼으로 내비게이션을 취소할 수 있으나 네트워크 정지는 현장 비상정지를 대신하지 않아요. 라즈5·LiDAR·Arduino 시리얼·엔코더 없음·사전 지도 없음 차량용 통합 프롬프트도 제공하며, 온라인 SLAM과 로컬 지도 클릭 이동을 기존 로봇 프로젝트에 연결하도록 안내해요."},
-    {title:'모델 선택',body:"Chat은 Qwen2.5 7B 일반 대화, Coder는 Qwen2.5 Coder 7B 코딩·도구 제안, Pro는 Qwen2.5 14B 글쓰기·분석, GPT-OSS는 OpenAI GPT-OSS 20B 추론 모델이에요. 대화창 위 모델 메뉴와 AI 텍스트 도구에서 선택해요. 입력창 하단의 답변 검토 수준 버튼을 누르면 슬라이더로 빠르게·균형·깊게를 조절할 수 있어요. API의 모델 ID는 cbgpu-chat, cbgpu-coder, cbgpu-pro, cbgpu-oss이며 /v1/models에서 준비 상태를 확인해요. 텍스트 모델의 컨텍스트는 8,192토큰, 출력은 Qwen 최대 2,048토큰, GPT-OSS 최대 4,096토큰이며 긴 대화는 최근 내용을 중심으로 처리해요."},
-    {title:'AI API',body:"개발 API에서 키를 만들면 한 번만 표시해요. 서버 환경변수에 보관하고 필요 없으면 폐기하세요. Base URL은 https://cbgpu.com/api/ai/v1 입니다. cbgpu-chat은 /chat/completions, cbgpu-embeddings는 /embeddings, cbgpu-whisper는 /audio/transcriptions를 사용해요. stream: true의 SSE 전송과 함수 도구 제안을 지원해요. 대기 중에는 연결 유지 메시지를 보내고, 답변 생성이 시작되면 실제 생성 내용을 실시간 전달해요. reasoning_effort는 low, medium, high를 지원하며 GPT-OSS는 모델 고유의 추론 수준을, Qwen high는 초안 검토를 적용해요. 도구는 API 서버에서 실행되지 않고 호출한 클라이언트가 승인·실행해요. GPU가 계속 바쁘면 대기 시간 초과 또는 503 응답을 받을 수 있어요. API 키로 웹의 비공개 작업 기록이나 코드 실행 권한을 관리할 수 없어요. API로 만든 결과는 같은 계정의 내 작업에서 확인해요."},
-    {title:'웹 검색과 공개 페이지 읽기',body:"웹 검색은 새 대화에서 기본으로 켜져요. 입력창의 버튼으로 끄거나 다시 켤 수 있어요. 켜져 있으면 질문을 DuckDuckGo에 전송하고 공개 웹 자료를 참고해 출처 링크와 함께 답해요. CLI에서도 승인한 web_search, read_web_page 도구를 쓸 수 있어요. 로그인이나 사설 네트워크가 필요한 페이지는 읽지 않으며, 웹 내용은 검증이 필요한 참고 자료예요."},
-    {title:'개인정보·보관·취소',body:"작업과 결과는 본인만 열람해요. 완료한 작업·결과는 30일, 업로드 원본은 14일 보관하며 실행·대기 중인 작업 파일은 유지해요. 작업 삭제는 실행 중단 후 입력·결과·원본을 정리해요. 계정당 활성 작업은 5개, API 키는 5개, 업로드 원본 합계는 2GB까지예요. 예약이 많을 때는 오래 대기할 수 있고, 내 작업에서 취소·재실행·삭제할 수 있어요. AI 답변을 연구노트나 공개 게시물로 자동 저장·게시하지는 않아요."}
-  ],related:['gpu-notebook','materials','notes']},
+  {slug:'ai',title:'CBGPU AI · 만들기와 채팅',description:"말로 앱을 만들고, 학교의 로컬 AI와 대화해요.",category:'research',features:['/ai','/ai/chat'],sections:[
+    {title:'만들기',body:'AI 탭에서 만들고 싶은 앱을 설명하면 몇 가지를 물어본 뒤 만들어요. 왼쪽에서 말로 고치고, 배포하기를 누르면 주소가 생겨요. 주소를 아는 사람은 누구나 열고 데이터를 바꿀 수 있어요.'},
+    {title:'채팅',body:'AI 탭의 채팅에서 글과 코드를 물어봐요. 대화는 지금 쓰는 브라우저에만 저장되고 다른 기기로 옮겨지지 않아요.'},
+    {title:'배포한 앱 관리',body:'만든 앱은 배포하기를 다시 눌러 새 내용으로 바꿔요. 앱 주소를 아는 사람은 누구나 들어올 수 있으니 개인정보를 넣지 마세요.'},
+  ],related:['notes']},
+  {slug:'minecraft',title:'마인크래프트 학교 서버',description:'항상 켜져 있는 Java 서버에 접속해요.',category:'research',features:['/minecraft'],sections:[
+    {title:'접속하기',body:'마인크래프트 화면에서 서버 주소를 복사한 뒤, 게임의 멀티플레이에서 서버 추가에 붙여 넣어요. Java 에디션만 들어올 수 있어요.'},
+    {title:'서버 종류',body:'자바 서버, 모드 서버, 바닐라 서버 세 가지가 있어요. 화면에서 켜져 있는지와 접속한 인원을 볼 수 있어요.'},
+    {title:'주의할 점',body:'주소를 아는 정품 계정은 누구나 들어올 수 있어요. 다른 사람의 건물을 부수지 마세요. 월드는 주기적으로 백업해요.'},
+  ],related:['ai']},
   {
     "slug": "getting-started",
     "title": "처음 시작하기",
@@ -435,8 +419,8 @@ export const guides:Guide[] = [
         ]
       },
       {
-        "title": "학교생활과 연구·개발",
-        "body": "학교생활은 자습·수업·급식·학교 활동 중심이에요. GPU, 웹사이트·서버 배포, 논문 작성과 제작은 연구·개발 공간에 모여 있어요. 개발자용과 리서처용 공간은 통합되었으며 기존 developer.cbgpu.com 주소도 같은 통합 화면을 제공해요.",
+        "title": "한곳에서 모두 쓰기",
+        "body": "학생과 연구·개발 화면은 하나예요. 홈에서 검색하거나 버튼을 누르고, 나머지는 전체 기능에서 찾아요. 예전 student·researcher·developer 주소도 같은 화면으로 열려요.",
         "links": [
           {
             "label": "연구·개발 공간",

@@ -12,7 +12,7 @@ export const serviceGroups: {id:string;title:string;services:Service[]}[] = [
     { href: '/clubs', label: '동아리', description: '우리 학교 동아리 홍보와 모집 신청', icon: Users, keywords: '동아리 모집 홍보 부원 신청 접수 동아리소개' },
     { href: '/materials', label: '자료 공유', description: '학습·연구 자료 찾기', icon: FolderOpen, keywords: '파일 태그 학습자료 자료공유 업로드 올리기 다운로드 공유' },
   ] },
-  {id:'ai',title:'AI',services:[{href:'/ai',label:'CBGPU AI',description:'AI 대화, 자료 검색과 글·코드 작업',icon:Sparkles,keywords:'AI 인공지능 채팅 chatgpt 프롬프트 최적화 전사 검색 모델 API CLI 코딩 에이전트'}]},
+  {id:'ai',title:'AI',services:[{href:'/ai',label:'CBGPU AI',description:'말로 설명해 웹페이지 만들기',icon:Sparkles,keywords:'AI 인공지능 채팅 chatgpt 프롬프트 최적화 전사 검색 모델 API CLI 코딩 에이전트'}]},
   {id:'compute',title:'GPU 사용',services:[
     {href:'/compute',label:'학교 GPU',description:'학교별 GPU 예약과 Jupyter 실행',icon:Cpu,keywords:'학교 GPU 서버 노트북 주피터 jupyter 예약'},
     {href:'/dashboard',label:'GPU 예약',description:'사용 가능한 GPU 확인과 예약',icon:Cpu,keywords:'GPU 대여 컴퓨팅 그래픽카드 주피터 jupyter 실험 학습'},
@@ -21,6 +21,7 @@ export const serviceGroups: {id:string;title:string;services:Service[]}[] = [
   {id:'deploy',title:'웹사이트·서버 배포',services:[
     {href:'/deploy',label:'배포',description:'Git 저장소로 웹사이트 올리기',icon:Globe,keywords:'프론트 frontend deploy vercel git github 홈페이지 호스팅'},
     {href:'/server',label:'서버 배포',description:'백엔드·Docker 서비스 실행하기',icon:Server,keywords:'백엔드 backend server deploy docker compose spring python node 프로젝트 호스팅'},
+    {href:'/minecraft',label:'마인크래프트 서버',description:'항상 켜져 있는 학교 서버',icon:Gamepad2,keywords:'마크 마인크래프트 minecraft 게임 서버 호스팅'},
   ]},
   {id:'research',title:'자료·논문·기록',services:[
     {href:'/latex',label:'논문 작성',description:'LaTeX 편집과 PDF 만들기',icon:NotebookPen,keywords:'overleaf latex 레이텍스 라텍스 논문 tex zip 컴파일 pdf 작성'},

@@ -1,0 +1,17 @@
+// Two computers: the web server runs the site, the GPU computer runs what needs it. The builder and chat
+// have one subdomain (CBGPU_BUILDER_URL), Minecraft another (CBGPU_MINECRAFT_URL). Published apps are apart.
+
+/** Where a page request belongs, or null to serve it here. APIs and files are never moved. */
+export function gpuPageRoute(builderUrl: string | undefined, minecraftUrl: string | undefined, mainUrl: string | undefined, host: string, path: string, search: string): { rewrite: string } | { redirect: string } | null {
+  const parse = (url: string | undefined) => url && URL.canParse(url) ? new URL(url) : null;
+  const builder = parse(builderUrl), minecraft = parse(minecraftUrl) ?? builder;
+  const owners: Record<string, URL | null> = { '/ai': builder, '/ai/chat': builder, '/minecraft': minecraft };
+  if (!builder && !minecraft) return null;
+  if (/^\/(?:api|auth|backend|_next|hosted)(?:\/|$)/.test(path) || /\.[a-zA-Z0-9]+$/.test(path)) return null;
+  const here = Object.keys(owners).filter(page => owners[page]?.hostname === host); // the first one is its home
+  if (here.length && path === '/') return { rewrite: here[0] };
+  if (here.includes(path)) return null;
+  const owner = owners[path];
+  if (owner) return { redirect: owner.origin + path + search };
+  return here.length ? { redirect: (parse(mainUrl)?.origin ?? 'https://cbgpu.com') + path + search } : null;
+}

@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import {aiResourceRequired} from '../src/lib/aiRouteAccess.ts';
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';import ts from 'typescript';import {NextRequest,NextResponse} from 'next/server.js';
 class AiFailure extends Error{status: number;constructor(message,status=400){super(message);this.status=status}}
@@ -9,12 +10,7 @@ const request=(path: string,method='GET',body?: unknown)=>new NextRequest('https
 test('native AI queues local work after identity validation and never calls an outside provider',async()=>{const h=fixture();const r=await h.native.POST(request('','POST',{mode:'summary',input:'synthetic research note'}));assert.equal(r.status,202);assert.equal((await r.json()).provider,'local');assert.equal(h.calls[0].body.kind,'chat');assert.equal(h.calls[0].body.input.messages[1].content,'synthetic research note');const denied=fixture({denied:true});assert.equal((await denied.native.POST(request('','POST',{mode:'summary',input:'x'}))).status,401);assert.equal(denied.calls.length,0)});
 test('API keys cannot enumerate browser history or create more keys',async()=>{const h=fixture({key:true});for(const path of ['jobs','status','keys'])assert.equal((await h.routes.GET(request('/'+path),{params:Promise.resolve({path:[path]})})).status,403);assert.equal(h.calls.length,0)});
 test('search output is filtered through current access again, not just creation-time access',async()=>{const h=fixture();const r=await h.routes.GET(request('/jobs/33333333-3333-4333-8333-333333333333'),{params:Promise.resolve({path:['jobs','33333333-3333-4333-8333-333333333333']})});assert.equal(r.status,200);const body=await r.json();assert.equal(body.job.result.hits.length,1);assert.equal(body.job.result.hits[0].id,'note:own');assert.equal(body.job.result.hits[0].snippet,'Current accessible text');assert.ok(!JSON.stringify(body).includes('revoked'))});
-test('unknown chat models are rejected before consuming a GPU',async()=>{for(const body of [{model:'untrusted-remote-model'}]){const h=fixture();const r=await h.routes.POST(request('/v1/chat/completions','POST',body),{params:Promise.resolve({path:['v1','chat','completions']})});assert.equal(r.status,400);assert.equal(h.calls.length,0)}});
 test('private note and shared-file candidates use the caller RLS client; only published papers use public projection',async()=>{const seen=[],filters=[];function client(scope){return{from(table){seen.push([scope,table]);const q={select(fields){filters.push(['select',table,fields]);return this},eq(k,v){filters.push(['eq',table,k,v]);return this},order(){return this},limit(){return Promise.resolve({data:table==='research_notes'?[{id:'own',title:'Owned',content:'private fixture'}]:[],error:null})}};return q}}}const sources=load('../src/lib/aiSources.ts',{'./aiServer':{AiFailure,aiUserClient:token=>{assert.equal(token,'caller-jwt');return client('rls')}},'./preprintsServer':{preprintsClient:()=>client('public-only')},'@/components/publications/docs':{guides:[]}});const result=await sources.aiSources('caller-jwt');assert.equal(result[0].id,'note:own');assert.ok(seen.some(([scope,t])=>scope==='rls'&&t==='research_notes'));assert.ok(seen.some(([scope,t])=>scope==='rls'&&t==='shared_materials'));assert.deepEqual(seen.filter(([scope])=>scope==='public-only'),[['public-only','preprints']]);assert.ok(filters.some(f=>f[0]==='eq'&&f[1]==='preprints'&&f[2]==='status'&&f[3]==='published'))});
-test('Robotics routes bind every SDK request to the verified owner and expose planning only',async()=>{const h=fixture({key:true});const body={robot_id:'virtual-robot',instruction:'Move',capabilities:[]};const created=await h.routes.POST(request('/v1/robotics/plans','POST',body),{params:Promise.resolve({path:['v1','robotics','plans']})});assert.equal(created.status,202);assert.equal(h.calls[0].path,'robotics/plans');assert.equal(h.calls[0].body.robot_id,'virtual-robot');const id='33333333-3333-4333-8333-333333333333';assert.equal((await h.routes.GET(request('/v1/robotics/plans/'+id),{params:Promise.resolve({path:['v1','robotics','plans',id]})})).status,200);assert.equal((await h.routes.DELETE(request('/v1/robotics/plans/'+id,'DELETE'),{params:Promise.resolve({path:['v1','robotics','plans',id]})})).status,200);assert.equal((await h.routes.POST(request('/v1/robotics/execute','POST',{}),{params:Promise.resolve({path:['v1','robotics','execute']})})).status,404);const denied=fixture({denied:true});assert.equal((await denied.routes.POST(request('/v1/robotics/plans','POST',body),{params:Promise.resolve({path:['v1','robotics','plans']})})).status,401);assert.equal(denied.calls.length,0)});
-
-test('device tokens are scoped to agent sync; AI keys cannot register or steer remote devices',async()=>{const h=fixture({key:true});for(const [path,method] of [[['v1','robotics','devices'],'POST'],[['v1','robotics','devices','33333333-3333-4333-8333-333333333333','goal'],'POST']] as [string[],string][]){assert.equal((await h.routes.POST(request('/'+path.join('/'),method,{}),{params:Promise.resolve({path})})).status,403)}const agent=fixture({denied:true}),path=['v1','robotics','agent','sync'];let r=await agent.routes.POST(request('/'+path.join('/'),'POST',{}),{params:Promise.resolve({path})});assert.equal(r.status,401);const req=request('/'+path.join('/'),'POST',{device_token:'forged-body',telemetry:{}});req.headers.set('authorization','Bearer cbgpu_robot_scoped-token');r=await agent.routes.POST(req,{params:Promise.resolve({path})});assert.equal(r.status,200);assert.equal(agent.calls[0].body.device_token,'cbgpu_robot_scoped-token');assert.equal(agent.calls[0].path,'robotics/agent/sync')});
-
 test('document preparation, status and extracted text require verified browser identity',async()=>{
  const id='33333333-3333-4333-8333-333333333333';
  for(const [suffix,method] of [['','GET'],['/text','GET'],['/prepare','POST']]){
@@ -47,44 +43,4 @@ test('site answers rebuild server context and discard client-forged snapshots',a
  assert.ok(!JSON.stringify(body).includes('STALE'));
 });
 
-test('actual AI route gates fresh work while retaining authenticated owner cleanup when school compute expires',async()=>{
- const id='33333333-3333-4333-8333-333333333333';
- for(const [method,path,body]of [['GET','jobs',undefined],['DELETE','keys/'+id,undefined],['POST','jobs/'+id+'/cancel',{}],['POST','v1/robotics/devices/'+id+'/stop',{}]] as const){
-  const h=fixture({resourceDenied:true});const response=await h.routes[method](request('/'+path,method,body),{params:Promise.resolve({path:path.split('/')})});
-  assert.equal(response.status,200,method+' '+path);assert.equal(h.identityCalls[0].resourceRequired,false);assert.ok(h.calls.length>0);
- }
- for(const [method,path,body]of [['GET','status',undefined],['POST','jobs',{kind:'chat'}],['POST','jobs/'+id+'/retry',{}],['POST','chats/'+id+'/messages',{content:'hello'}],['POST','v1/chat/completions',{messages:[]}],['POST','v1/robotics/plans',{}]] as const){
-  const h=fixture({resourceDenied:true});const response=await h.routes[method](request('/'+path,method,body),{params:Promise.resolve({path:path.split('/')})});
-  assert.equal(response.status,403,method+' '+path);assert.equal(h.identityCalls[0].resourceRequired,true);assert.equal(h.calls.length,0);
- }
- for(const path of ['jobs','keys/'+id,'v1/robotics/devices/'+id+'/stop']){const h=fixture({denied:true});assert.equal((await h.routes.GET(request('/'+path),{params:Promise.resolve({path:path.split('/')})})).status,401);assert.equal(h.calls.length,0)}
-});
-
-test('stream slots are reserved before enqueue and released on rejected job creation',async()=>{
- const path=['v1','chat','completions'];
- const submit=h=>h.routes.POST(request('/'+path.join('/'),'POST',{stream:true}),{params:Promise.resolve({path})});
- const limited=fixture({streamFull:true});
- const rejected=await submit(limited);
- assert.equal(rejected.status,429);
- assert.equal(rejected.headers.get('retry-after'),'5');
- assert.equal((await rejected.json()).error.type,'rate_limit_error');
- assert.deepEqual(limited.calls,[]);
- const failed=fixture({queueFails:true});
- const outage=await submit(failed);
- assert.equal(outage.status,503);
- assert.equal((await outage.json()).error.type,'server_error');
- assert.deepEqual(failed.leases,['acquired','released']);
- assert.equal(failed.calls.length,1);
-});
-
-
-test('Qwen tools get enough default tokens for file content and preserve the client limit',async()=>{
- const context={params:Promise.resolve({path:['v1','chat','completions']})};
- const tools=[{type:'function',function:{name:'write_file'}}];
- for(const [settings,expected] of [[{tools},4096],[{tools,max_completion_tokens:1536},1536],[{tools,tool_choice:'none'},1024],[{},1024]] as const){
-  const h=fixture();
-  const response=await h.routes.POST(request('/v1/chat/completions','POST',{model:'cbgpu-qwen38',...settings}),context);
-  assert.equal(response.status,200);
-  assert.equal(h.calls[0].body.input.max_tokens,expected);
- }
-});
+test('the retired outside API answers 410 before looking at anything',async()=>{const route=readFileSync(new URL('../src/app/api/ai/[...path]/route.ts',import.meta.url),'utf8');assert.match(route,/path\[0\]==='v1'\)return NextResponse\.json\([^)]*\},\{status:410\}/)});

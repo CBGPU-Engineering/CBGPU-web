@@ -4,7 +4,7 @@ import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
 import {DropdownMenu as ModeMenu} from 'radix-ui';
 import {useTheme} from 'next-themes';
-import {Check,ChevronDown,RefreshCw,GraduationCap,FlaskConical,ShieldCheck,Printer,Music,Moon,Sun} from 'lucide-react';
+import {Check,ChevronDown,RefreshCw,Home,ShieldCheck,Printer,Music,Moon,Sun} from 'lucide-react';
 import type {LucideIcon} from 'lucide-react';
 import {useAuth} from '@/lib/useAuth';
 import {useSchoolRoleSites} from '@/components/schools/useSchoolRoleSites';
@@ -20,7 +20,7 @@ import '@/components/workspaces/app-layout.css';
  */
 export type SpaceId='admin'|'manufacturing'|'wakeup';
 export type SpaceNavItem={id:string;href:string;label:string;Icon:LucideIcon};
-const spaces=[{id:'student',label:'학교생활',sub:'자습 · 시간표 · 급식 · 자료 공유',Icon:GraduationCap},{id:'researcher',label:'연구·개발',sub:'GPU · 웹사이트 배포 · 논문 · 제작',Icon:FlaskConical}] as const;
+const spaces=[{id:'student',label:'홈',sub:'자습 · 급식 · GPU · 배포 · 제작',Icon:Home}] as const;
 const roleIcons={admin:ShieldCheck,manufacturing:Printer,wakeup:Music};
 const appHome=(id:string)=>siteHref(`https://app.cbgpu.com/?mode=${id}`);
 export default function AppSpaceFrame({current,nav,activeId,children}:{current:SpaceId;nav:SpaceNavItem[];activeId:string;children:React.ReactNode}){

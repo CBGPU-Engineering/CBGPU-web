@@ -456,7 +456,6 @@ function NotesSession() {
         <h1 className="cb-page-title">연구노트</h1>
         <p className="cb-page-sub mt-1">마크다운 지원 · 자동 저장 · 공유 가능</p>
       </div>
-      <Link href="/ai?tab=search&scope=notes" className="inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 text-sm text-primary">의미로 연구노트 찾기 · AI 검색</Link>
       {recovery&&<div role="status" className="my-4 rounded-lg border p-4 text-sm"><p>이 브라우저 탭에 아직 저장하지 않은 노트가 있어요. 복구한 뒤 저장 여부를 확인해 주세요.</p><div className="mt-3 flex flex-wrap gap-2"><Button onClick={()=>setRestoring(true)}>작성하던 노트 복구</Button><Button variant="outline" onClick={()=>{clearNoteRecovery(noteRecoveryStorage(),user.id,recovery.id);setRecovery(null)}}>임시 내용 지우기</Button></div></div>}
       <NoteList onOpen={(n) => {if(recovery){showError('작성하던 노트를 복구하거나 임시 내용을 지운 뒤 다른 노트를 열어 주세요.');return}setEditing(n ?? 'new')}} />
     </section>

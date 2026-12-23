@@ -80,3 +80,15 @@
 .cb-home-answer footer{gap:8px;line-height:1.7}
 /* The workspace accent marks selection; readable text keeps its semantic foreground. */
 .cb-discovery-home .cb-favorites-editor button[aria-pressed=true],.cb-discovery-home .cb-favorites-feedback{color:var(--foreground)}
+
+/* Home buttons: two large columns on phones, four on wider screens. */
+.cb-discovery-home .cb-home-pins .cb-pinned-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}
+.cb-discovery-home .cb-home-pins .cb-pinned-links>*{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:.6rem;min-height:6rem;padding:1rem;border:1px solid var(--border);border-radius:var(--cb-control-radius,1rem);background:var(--card);font-size:1rem;font-weight:700}
+.cb-discovery-home .cb-home-pins .cb-pinned-links svg{width:1.6rem;height:1.6rem;color:var(--primary)}
+.cb-discovery-home .cb-home-pins .cb-pinned-links a>svg:last-child{display:none}
+@media (min-width:720px){.cb-discovery-home .cb-home-pins .cb-pinned-links{grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* Keep the buttons on the first screen. */
+.cb-discovery-home .cb-home-hero{padding-bottom:.5rem}
+.cb-discovery-home .cb-directory-home .cb-directory-heading{display:none}
+.cb-discovery-home .cb-home-pins .cb-pinned-links>*{min-height:5.25rem}
+.cb-discovery-home .cb-home-pins .cb-section-heading{margin-top:0}
