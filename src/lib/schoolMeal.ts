@@ -51,20 +51,16 @@ function parseDayHtml(html: string): MealItem[] {
   return meals;
 }
 
-// Find the <a href="...?ymd=YYYYMMDD"> cell and extract its contents
+// A day's cell is the <a href="...?ymd=YYYYMMDD"> that holds its meals. The same date also appears
+// in menu links without any, so every match is tried.
 export function parseMealPage(html: string, dateYmd: string): MealItem[] {
-  const linkIdx = html.indexOf(`?ymd=${dateYmd}`);
-  if (linkIdx === -1) return [];
-
-  const before = html.slice(0, linkIdx);
-  const aStart = before.lastIndexOf('<a ');
-  if (aStart === -1) return [];
-
-  const fromA = html.slice(aStart);
-  const aEnd = fromA.indexOf('</a>');
-  if (aEnd === -1) return [];
-
-  return parseDayHtml(fromA.slice(0, aEnd));
+  for (let at = html.indexOf(`?ymd=${dateYmd}`); at !== -1; at = html.indexOf(`?ymd=${dateYmd}`, at + 1)) {
+    const start = html.lastIndexOf('<a ', at), end = html.indexOf('</a>', at);
+    if (start === -1 || end === -1) continue;
+    const meals = parseDayHtml(html.slice(start, end));
+    if (meals.length) return meals;
+  }
+  return [];
 }
 
 export type MealTarget={schoolId:string;provider:'SCHOOL_WEBSITE'|'NEIS';url:string;allowedHosts:string[];officialId?:string;officeCode?:string;version:number};

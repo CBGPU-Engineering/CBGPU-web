@@ -25,6 +25,7 @@ import {isWorkspace,workspaceForHost} from '@/lib/workspaces';
 import AuthGate from '@/components/AuthGate';
 import { ThemeProvider } from '@/components/theme-provider';
 import { AuthProvider } from '@/lib/useAuth';
+import GpuHostLinks from '@/components/GpuHostLinks';
 import { Metadata,Viewport } from 'next';
 import { AlertProvider } from '@/lib/alert';
 import DeferredStylesheet from '@/components/DeferredStylesheet';
@@ -134,6 +135,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         >
           {process.env.CBGPU_DEMO==='1'&&<DemoBanner/>}
           <AuthProvider siteHost={host || undefined} portalGate={portalGate}>
+            <GpuHostLinks />
             <AdIdentityBoundary><SchoolScopeProvider><ProductExperienceProvider><AlertProvider english={englishManagement}>
               {adminSite ? <AdminShell appWebView={appWebView}><AuthGate>{children}</AuthGate></AdminShell> : schoolAdminPage ? <ScopedSchoolAdminShell appWebView={appSite||appWebView}><AuthGate>{children}</AuthGate></ScopedSchoolAdminShell> : manufacturingSite ? <ManufacturingShell equipmentKind={host==='laser.cbgpu.com'?'laser':'print'} appWebView={appWebView}>{children}</ManufacturingShell> : publicSite ? <AuthGate publicSite>{children}</AuthGate> : publicBrowsingPage ? <PublicShell workspace={workspace||(isWorkspace(savedMode)?savedMode:'student')} isApp={appSite} sessionHint={sessionHint}><AuthGate workspaceSite>{children}</AuthGate></PublicShell> : workspace||appSite||host==='cbgpu.com'||host==='www.cbgpu.com' ? <WorkspaceShell workspace={workspace||(isWorkspace(savedMode)?savedMode:'student')} isApp={appSite}><SiteBanner/><ApprovalNotice/><AuthGate workspaceSite><SchoolResourceBoundary>{children}</SchoolResourceBoundary></AuthGate></WorkspaceShell> : <MainSiteFrame>{children}</MainSiteFrame>}
               {appSite&&<AppUpdateNotice/>}
