@@ -32,7 +32,9 @@ export default function AppBuilder() {
   const [published, setPublished] = useState<{ id: string; url: string } | null>(null);
   const [projects, setProjects] = useState<{ id: string; title: string; updated: number }[]>([]);
   const [saveError, setSaveError] = useState('');
-  const projectId = useRef<string | undefined>(undefined);
+  const [current, setCurrent] = useState<string | undefined>(undefined);
+  const [listOpen, setListOpen] = useState(false);
+  const work = useRef<{ id?: string }>({});
   const saving = useRef(Promise.resolve());
   const { source, html, server = '' } = history[history.length - 1];
   const started = messages.length > 0;
@@ -55,34 +57,36 @@ export default function AppBuilder() {
     return data;
   }, []);
 
-  const first = messages.length === 0;
-  useEffect(() => {
-    if (first) void api('').then(data => data && setProjects(data.projects)).catch(() => {});
-  }, [first, api]);
+  const refresh = useCallback(() => api('').then(data => data && setProjects(data.projects)).catch(() => {}), [api]);
+  useEffect(() => { void refresh(); }, [refresh]);
 
   // Saved after every change, one at a time so the first save's id is reused.
   useEffect(() => {
     if (!messages.length) return;
     const title = messages.find(message => message.from === 'me')?.text ?? messages[0].text;
+    const mine = work.current;
     saving.current = saving.current.then(async () => {
-      const data = await api('', { id: projectId.current, title, history, messages, published });
-      if (data) projectId.current = data.id;
+      const data = await api('', { id: mine.id, title, history, messages, published });
+      if (data) { mine.id = data.id; if (mine === work.current) setCurrent(data.id); await refresh(); }
       setSaveError('');
     }).catch(() => setSaveError('저장하지 못했어요. 필요한 것은 내려받아 주세요.'));
-  }, [history, messages, published, api]);
+  }, [history, messages, published, api, refresh]);
 
   const open = (project: { id: string; title: string }) => attempt(async () => {
+    setListOpen(false); setQuestions([]); setPrompt('');
     const data = await api('?id=' + project.id);
     if (!data) throw new Error('로그인이 필요해요.');
     if (data.app) {
       // Published before saving existed: only the finished page is left.
-      projectId.current = undefined;
+      work.current = {};
+      setCurrent(project.id);
       const version = { source: data.app.html, html: data.app.html, server: data.app.server };
       setHistory([{ source: blank.html, html: blank.html }, version]);
       setPublished(data.app.published);
       setMessages([{ from: 'ai', text: `‘${project.title}’ 앱을 열었어요. 바꾸고 싶은 것을 말해 주세요.` }]);
     } else {
-      projectId.current = project.id;
+      work.current = { id: project.id };
+      setCurrent(project.id);
       setHistory(data.history);
       setPublished(data.published);
       setMessages(data.messages);
@@ -90,7 +94,8 @@ export default function AppBuilder() {
   }, '열지 못했어요.');
 
   const reset = () => {
-    projectId.current = undefined;
+    work.current = {};
+    setCurrent(undefined); setListOpen(false);
     setHistory([{ source: blank.html, html: blank.html }]);
     setMessages([]); setQuestions([]); setPublished(null); setPrompt(''); setSaveError('');
   };
@@ -174,7 +179,26 @@ export default function AppBuilder() {
     </form>
   );
 
-  if (!started) return (
+  const sidebar = (
+    <nav aria-label="내 작업" className="shrink-0 border-b p-3 lg:flex lg:w-64 lg:flex-col lg:overflow-hidden lg:border-r lg:border-b-0">
+      <div className="flex gap-2">
+        <Button type="button" className="min-h-11 flex-1" disabled={busy} onClick={reset}>새로 만들기</Button>
+        <Button type="button" variant="outline" className="min-h-11 lg:hidden" aria-expanded={listOpen} onClick={() => setListOpen(value => !value)}>내 작업 {projects.length}</Button>
+      </div>
+      <ul className={`${listOpen ? 'mt-2 max-h-72 overflow-y-auto' : 'hidden'} space-y-1 lg:mt-3 lg:block lg:max-h-none lg:min-h-0 lg:flex-1 lg:overflow-y-auto`}>
+        {projects.map(item => (
+          <li key={item.id}>
+            <Button type="button" variant={item.id === current ? 'secondary' : 'ghost'} aria-current={item.id === current ? 'page' : undefined} className="h-auto min-h-11 w-full justify-start py-2" disabled={busy} onClick={() => open(item)}>
+              <span className="min-w-0 truncate">{item.title}</span>
+            </Button>
+          </li>
+        ))}
+        {!projects.length && <li className="px-2 py-3 text-sm text-muted-foreground">만든 것이 여기에 쌓여요.</li>}
+      </ul>
+    </nav>
+  );
+
+  const screen = !started ? (
     <div className="mx-auto flex max-w-2xl flex-col gap-5 px-4 py-16 text-center">
       <h1 className="text-3xl font-black text-balance sm:text-4xl">무엇을 만들어 볼까요?</h1>
       <p className="text-muted-foreground">말로 설명하면 학교의 로컬 AI가 앱을 만들고, 버튼 하나로 주소가 생겨요.</p>
@@ -183,29 +207,11 @@ export default function AppBuilder() {
       <div className="flex flex-wrap justify-center gap-2">
         {EXAMPLES.map(item => <Button key={item.label} type="button" variant="outline" className="min-h-11 rounded-full" onClick={() => setPrompt(item.text)}>{item.label}</Button>)}
       </div>
-      {projects.length > 0 && (
-        <section aria-labelledby="saved-title" className="text-left">
-          <h2 id="saved-title" className="mb-2 text-base font-bold">이어서 만들기</h2>
-          <ul className="space-y-2">
-            {projects.map(item => (
-              <li key={item.id}>
-                <Button type="button" variant="outline" className="h-auto min-h-11 w-full justify-between gap-3 py-2" disabled={busy} onClick={() => open(item)}>
-                  <span className="min-w-0 truncate">{item.title}</span>
-                  <span className="shrink-0 text-xs text-muted-foreground">{new Date(item.updated).toLocaleDateString('ko-KR')}</span>
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
     </div>
-  );
-
-  return (
-    <div className="mx-auto grid max-w-[1600px] gap-3 p-3 lg:h-[calc(100dvh-11rem)] lg:grid-cols-[380px_1fr]">
+  ) : (
+    <div className="mx-auto grid w-full max-w-[1600px] gap-3 p-3 lg:h-[calc(100dvh-11rem)] lg:grid-cols-[380px_1fr]">
       <section aria-label="대화" className="flex min-h-0 flex-col gap-3">
         <PcSlowNotice />
-        <Button type="button" variant="outline" className="min-h-11 shrink-0" disabled={busy} onClick={reset}>새로 만들기 · 작업 목록</Button>
         {saveError && <p role="alert" className="text-sm font-bold text-destructive">{saveError}</p>}
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto" aria-live="polite">
           {messages.map((message, index) => (
@@ -248,6 +254,13 @@ export default function AppBuilder() {
                 : <p className="m-auto p-6 text-center text-sm text-muted-foreground">완성되면 여기에 보여요.</p>}
             </div>}
       </section>
+    </div>
+  );
+
+  return (
+    <div className="flex flex-col lg:min-h-[calc(100dvh-11rem)] lg:flex-row">
+      {sidebar}
+      <div className="min-w-0 flex-1">{screen}</div>
     </div>
   );
 }
