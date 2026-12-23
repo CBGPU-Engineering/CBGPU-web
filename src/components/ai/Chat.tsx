@@ -4,6 +4,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/lib/supabase';
+import PcSlowNotice from './PcSlowNotice';
 
 type Message = { role: 'user' | 'assistant'; content: string };
 
@@ -50,6 +51,7 @@ export default function Chat() {
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-3 px-4 pb-4">
+      <PcSlowNotice />
       <div className="min-h-[40vh] space-y-4" aria-live="polite">
         {messages.length === 0 && <p className="py-16 text-center text-muted-foreground">무엇이든 물어보세요. 대화는 이 브라우저에만 저장돼요.</p>}
         {messages.map((message, index) => message.role === 'user'

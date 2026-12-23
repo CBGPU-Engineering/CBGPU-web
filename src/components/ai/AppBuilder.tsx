@@ -6,6 +6,7 @@ import { sandboxedDocument, MAX_PROMPT } from '@/lib/appBuilder';
 import { builderTemplates } from '@/lib/appBuilderTemplates';
 import type { Question } from '@/lib/appQuestions';
 import { supabase } from '@/lib/supabase';
+import PcSlowNotice from './PcSlowNotice';
 
 type Version = { source: string; html: string; server?: string };
 type Message = { from: 'me' | 'ai'; text: string };
@@ -124,6 +125,7 @@ export default function AppBuilder() {
     <div className="mx-auto flex max-w-2xl flex-col gap-5 px-4 py-16 text-center">
       <h1 className="text-3xl font-black text-balance sm:text-4xl">무엇을 만들어 볼까요?</h1>
       <p className="text-muted-foreground">말로 설명하면 학교의 로컬 AI가 앱을 만들고, 버튼 하나로 주소가 생겨요.</p>
+      <PcSlowNotice />
       {composer('만들고 싶은 앱', '예: 동아리 회비를 관리하는 앱 만들어줘')}
       <div className="flex flex-wrap justify-center gap-2">
         {EXAMPLES.map(item => <Button key={item.label} type="button" variant="outline" className="min-h-11 rounded-full" onClick={() => setPrompt(item.text)}>{item.label}</Button>)}
@@ -134,6 +136,7 @@ export default function AppBuilder() {
   return (
     <div className="mx-auto grid max-w-[1600px] gap-3 p-3 lg:h-[calc(100dvh-11rem)] lg:grid-cols-[380px_1fr]">
       <section aria-label="대화" className="flex min-h-0 flex-col gap-3">
+        <PcSlowNotice />
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto" aria-live="polite">
           {messages.map((message, index) => (
             <p key={index} className={`w-fit max-w-[92%] whitespace-pre-line rounded-2xl px-4 py-2 text-sm ${message.from === 'me' ? 'ml-auto bg-primary text-primary-foreground' : 'bg-card ring-1 ring-foreground/10'}`}>{message.text}</p>
