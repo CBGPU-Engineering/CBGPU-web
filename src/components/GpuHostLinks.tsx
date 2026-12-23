@@ -16,7 +16,7 @@ export default function GpuHostLinks() {
       const anchor = (event.target as Element).closest?.('a[href]') as HTMLAnchorElement | null;
       if (!anchor || anchor.origin !== location.origin || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const path = anchor.pathname;
-      if (anchor.hash && path === location.pathname || /^\/(?:ai|auth|api|hosted)(?:\/|$)/.test(path)) return;
+      if (anchor.hash && path === location.pathname || /^\/(?:ai|pc|auth|api|hosted)(?:\/|$)/.test(path)) return;
       const owner = path === '/minecraft' ? minecraft : 'https://cbgpu.com';
       if (!owner || new URL(owner).hostname === location.hostname) return;
       event.preventDefault();

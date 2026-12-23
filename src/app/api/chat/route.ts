@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { AiFailure } from '@/lib/aiServer';
 import { builderOwner } from '@/lib/builderAuth';
+import { pcLoad } from '@/lib/pcStore';
 import { readJsonBody, WindowRateLimiter } from '@/lib/requestSecurity';
 
 export const runtime = 'nodejs';
@@ -19,6 +20,7 @@ export async function POST(request: NextRequest) {
     const messages = (Array.isArray(body?.messages) ? body.messages : []).slice(-20).flatMap((item: { role?: unknown; content?: unknown }) =>
       (item?.role === 'user' || item?.role === 'assistant') && typeof item.content === 'string' ? [{ role: item.role, content: item.content.slice(0, 8000) }] : []);
     if (messages.at(-1)?.role !== 'user') return fail(400, '보낼 말을 입력해 주세요.');
+    const booked = await pcLoad();
     const upstream = await fetch(`${host}/api/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -26,6 +28,7 @@ export async function POST(request: NextRequest) {
         model: process.env.OLLAMA_MODEL || 'qwen4:35b-a3b', stream: true, think: false, keep_alive: '30m',
         messages: [{ role: 'system', content: SYSTEM }, ...messages],
         options: { num_ctx: 32_768, num_predict: 4000 },
+        ...booked?.({ num_ctx: 32_768, num_predict: 4000 }),
       }),
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(300_000)]),
       cache: 'no-store',

@@ -5,7 +5,7 @@
 export function gpuPageRoute(builderUrl: string | undefined, minecraftUrl: string | undefined, mainUrl: string | undefined, host: string, path: string, search: string): { rewrite: string } | { redirect: string } | null {
   const parse = (url: string | undefined) => url && URL.canParse(url) ? new URL(url) : null;
   const builder = parse(builderUrl), minecraft = parse(minecraftUrl) ?? builder;
-  const owners: Record<string, URL | null> = { '/ai': builder, '/ai/chat': builder, '/minecraft': minecraft };
+  const owners: Record<string, URL | null> = { '/ai': builder, '/ai/chat': builder, '/pc': builder, '/minecraft': minecraft };
   if (!builder && !minecraft) return null;
   if (/^\/(?:api|auth|backend|_next|hosted)(?:\/|$)/.test(path) || /\.[a-zA-Z0-9]+$/.test(path)) return null;
   const here = Object.keys(owners).filter(page => owners[page]?.hostname === host); // the first one is its home

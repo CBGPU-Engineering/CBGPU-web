@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { AiFailure } from '@/lib/aiServer';
 import { runPage } from '@/lib/appVerify';
 import { builderOwner } from '@/lib/builderAuth';
+import { pcLoad } from '@/lib/pcStore';
 import { extractHtml, extractReact, extractServer, findDataProblem, findProblem, MAX_BUILT, MAX_HTML, MAX_PROMPT, MAX_SERVER } from '@/lib/appBuilder';
 import { bundleReact } from '@/lib/appBundle';
 import { PLAN_PROMPT, REVIEW_PROMPT, SYSTEM_PROMPT } from '@/lib/appDesign';
@@ -66,6 +67,7 @@ export async function POST(request: NextRequest) {
           keep_alive: '30m', // reloading a 20GB model costs more than the answer to a small edit
           think: model.startsWith('gpt-oss') ? (process.env.OLLAMA_THINK || 'medium') : false,
           options: { num_ctx: 32_768, num_predict: 16_000, temperature: 0.3 },
+          ...(await pcLoad())?.({ num_ctx: 32_768, num_predict: 16_000, temperature: 0.3 }),
         }),
         signal,
         cache: 'no-store',

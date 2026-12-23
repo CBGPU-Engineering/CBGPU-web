@@ -3,6 +3,7 @@ import { AiFailure } from '@/lib/aiServer';
 import { MAX_PROMPT } from '@/lib/appBuilder';
 import { parseQuestions, QUESTION_PROMPT } from '@/lib/appQuestions';
 import { builderOwner } from '@/lib/builderAuth';
+import { pcLoad } from '@/lib/pcStore';
 import { readJsonBody, WindowRateLimiter } from '@/lib/requestSecurity';
 
 export const runtime = 'nodejs';
@@ -19,6 +20,7 @@ export async function POST(request: NextRequest) {
     const body = await readJsonBody(request, 10_000) as { prompt?: unknown } | null;
     const prompt = typeof body?.prompt === 'string' ? body.prompt.trim() : '';
     if (!prompt || prompt.length > MAX_PROMPT) return reply(400, { message: '요청은 1,000자 이내로 입력해 주세요.' });
+    const booked = await pcLoad();
     const response = await fetch(`${host}/api/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -26,6 +28,7 @@ export async function POST(request: NextRequest) {
         model: process.env.OLLAMA_MODEL || 'qwen4:35b-a3b', stream: false, format: 'json', think: false,
         messages: [{ role: 'system', content: QUESTION_PROMPT }, { role: 'user', content: prompt }],
         options: { num_ctx: 32_768, num_predict: 700, temperature: 0.3 },
+        ...booked?.({ num_ctx: 32_768, num_predict: 700, temperature: 0.3 }),
       }),
       signal: AbortSignal.timeout(90_000),
       cache: 'no-store',

@@ -16,6 +16,6 @@ export function workspaceForHost(host:string):WorkspaceId|undefined{return host=
 export const workspaceOrigins=['https://cbgpu.com','https://www.cbgpu.com','https://app.cbgpu.com','https://student.cbgpu.com','https://researcher.cbgpu.com','https://developer.cbgpu.com'];
 export function safeWorkspacePath(path:string){return safeAuthReturn(path)}
 // Discovery preferences do not grant permissions.
-const paths=['/study','/timetable','/meal','/wakeup','/materials','/ai','/ai/chat','/dashboard','/dashboard/ssh-guide','/compute','/deploy','/server','/minecraft','/latex','/notes','/manufacturing','/manufacturing/print','/manufacturing/laser','/clubs','/community','/contests','/match','/polls','/feed','/tools','/games','/download','https://docs.cbgpu.com','https://arxiv.cbgpu.com'];
+const paths=['/study','/timetable','/meal','/wakeup','/materials','/ai','/ai/chat','/dashboard','/dashboard/ssh-guide','/compute','/pc','/deploy','/server','/minecraft','/latex','/notes','/manufacturing','/manufacturing/print','/manufacturing/laser','/clubs','/community','/contests','/match','/polls','/feed','/tools','/games','/download','https://docs.cbgpu.com','https://arxiv.cbgpu.com'];
 export const workspaceServicePaths:Record<WorkspaceId,string[]>={student:paths,researcher:paths};
 export function appWorkspaceHome(mode:WorkspaceId){return siteHref((process.env.NEXT_PUBLIC_CBGPU_DEMO==='1'?'/?mode=':'https://app.cbgpu.com/?mode=')+mode)}
