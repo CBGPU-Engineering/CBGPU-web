@@ -16,7 +16,6 @@ import{useSchoolScope,useSchoolServiceVisibility}from'@/components/schools/Schoo
 import {serverProjectRequest,deploymentApi} from '@/lib/deploymentApi';
 import DailyBriefing from '@/components/DailyBriefing';
 import ServiceDirectory from '@/components/services/ServiceDirectory';
-import KakaoPageAd from '@/components/ads/KakaoPageAd';
 import './discovery-home.css';
 type Reservation={id:string;gpu_id:number;start_time:string;end_time:string;status:string};
 type Project={id:string;name:string;phase:string};
@@ -50,7 +49,6 @@ export default function WorkspaceHome(){
  const saveFavorites=()=>{try{localStorage.setItem(key,JSON.stringify(draft));window.dispatchEvent(new Event('cbgpu:favorites'));setNotice('즐겨찾기를 저장했어요.');closeEditor()}catch{setNotice('저장하지 못했어요. 선택한 항목은 유지했으니 다시 저장해 주세요.')}};
  return <div className="cb-overview cb-refreshed-home cb-audience-design cb-discovery-home">
   <section className="cb-home-hero"><div className="cb-discovery-greeting"><div><p className="cb-home-greeting">{workspace.label}</p><h1>{profile?.full_name?`${profile.full_name}님, ${greeting}`:greeting}</h1></div>{!isApp&&<AccountEntry/>}</div><div className="cb-home-entry-actions">{!isApp&&<Link href="/download" data-app-download-link className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold"><Smartphone size={18}/>Android 앱 다운로드<ArrowRight size={15}/></Link>}</div></section>
-  <KakaoPageAd placement="platform" contentReady/>
   <ServiceDirectory key={mode} audience={mode} isApp={isApp} home pins={<section className="cb-home-pins" aria-label="즐겨찾기"><div className="cb-section-heading"><h2><Star size={17}/>즐겨찾기</h2><button ref={editTrigger} onClick={editing?cancelEditing:startEditing} aria-label={editing?'즐겨찾기 편집 닫기':'즐겨찾기 편집'} aria-expanded={editing}>{editing?'편집 닫기':'편집'}</button></div><p className="cb-favorites-feedback" role="status" aria-live="polite">{notice}</p>{editing&&<div ref={editor} className="cb-favorites-editor"><p>자주 쓰는 기능을 최대 10개 선택해 주세요. <strong>{draft.length}/10</strong></p><div>{services.filter(service=>canShow(service.href)&&workspaceServicePaths[mode].includes(service.href)).map(service=><button key={service.href} onClick={()=>toggle(service.href)} aria-pressed={draft.includes(service.href)} disabled={!draft.includes(service.href)&&draft.length>=10}><Star size={14} fill={draft.includes(service.href)?'currentColor':'none'}/>{service.label}</button>)}</div><div className="cb-favorites-actions"><button type="button" onClick={cancelEditing}>취소</button><button type="button" onClick={saveFavorites}>즐겨찾기 저장</button></div></div>}<div className="cb-pinned-links">{selected.map(service=><Link key={service.href} href={href(service.href)}><service.icon size={17}/>{service.label}<ArrowRight size={13}/></Link>)}{!selected.length&&<button onClick={startEditing}><Plus size={17}/>즐겨찾기 추가</button>}</div></section>}/>
   {canShow('/timetable')&&<section className="cb-student-briefing"><DailyBriefing/></section>}
   {user&&<>

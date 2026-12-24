@@ -84,6 +84,8 @@ component are reviewed here before the platform pin is updated.
 
 ## Advertising reports
 
+The website shows no advertisements. Only the reporting tools for past revenue remain.
+
 The optional platform-admin report dashboard groups the registered **Mobile banner
 format** (320 × 50) and **Desktop banner format** (728 × 90) units. These are ad-unit
 formats, not measured visitor devices: a narrow desktop window can use the smaller
