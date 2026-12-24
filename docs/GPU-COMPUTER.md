@@ -34,6 +34,8 @@ Cloudflare 에서 `ai`, `minecraft`, `app-*` 주소는 GPU 컴퓨터의 터널�
 
 자동 복구: 꺼지거나 3분 동안 응답이 없는 서버, 죽은 중계 프로그램, 5분 동안 바깥에서 닿지 않는 중계를 다시 시작합니다. 관리 프로그램 자체가 죽으면 작업 스케줄러가 5분 안에 다시 켭니다. 완전히 끄려면 작업 스케줄러에서 'CBGPU Minecraft' 를 사용 안 함으로 바꿉니다.
 
+Linux 에서는 작업 스케줄러 대신 systemd 사용자 서비스로 등록합니다(`deploy/minecraft/cbgpu-minecraft.service`에 방법이 있습니다). 관리 프로그램이 죽으면 15초 뒤 다시 켜집니다. 끄려면 `systemctl --user disable --now cbgpu-minecraft`. Java 는 `~/.cbgpu-minecraft/java/<이름>/bin/java`, 중계 프로그램은 `~/.cbgpu-minecraft/playit/playitd` 에 둡니다.
+
 ### 월드 백업
 
 - 6시간마다, 그사이 누가 접속했던 서버의 월드만 `~/.cbgpu-minecraft/backups/<서버>/`에 압축합니다(파일 이름은 UTC 시각).

@@ -18,8 +18,9 @@ type Running = { child: ChildProcessWithoutNullStreams | null; log: string[]; pl
 const running = new Map<string, Running>(SERVERS.map(server => [server.id, { child: null, log: [], players: [], ready: false, failures: 0, started: 0, played: true, held: false }]));
 let closing = false;
 
+const windows = process.platform === 'win32';
 const javaRoot = path.join(home, 'java');
-const java = process.env.CBGPU_MC_JAVA || readdirSync(javaRoot).map(name => path.join(javaRoot, name, 'bin', 'java.exe')).find(existsSync)!;
+const java = process.env.CBGPU_MC_JAVA || readdirSync(javaRoot).map(name => path.join(javaRoot, name, 'bin', windows ? 'java.exe' : 'java')).find(existsSync)!;
 
 function start(server: FixedServer) {
   if (closing || running.get(server.id)!.held) return;
@@ -31,7 +32,7 @@ function start(server: FixedServer) {
   // Only mods the host chose; nobody can upload their own.
   if (server.kind === 'fabric') cpSync(path.join(home, 'jars', 'fabric-mods'), path.join(directory, 'mods'), { recursive: true });
   // The game gets no other environment variables (no keys or tokens).
-  const options = { cwd: directory, windowsHide: true, env: { SystemRoot: process.env.SystemRoot, TEMP: process.env.TEMP, TMP: process.env.TMP } as unknown as NodeJS.ProcessEnv };
+  const options = { cwd: directory, windowsHide: true, env: (windows ? { SystemRoot: process.env.SystemRoot, TEMP: process.env.TEMP, TMP: process.env.TMP } : { LANG: 'C.UTF-8' }) as unknown as NodeJS.ProcessEnv };
   const child = spawn(java, ['-Xms1G', `-Xmx${MEMORY_GB}G`, '-jar', path.join(home, 'jars', `${server.kind}.jar`), 'nogui'], options);
   Object.assign(item, { child, log: [], players: [], ready: false, started: Date.now() });
   log(`start ${server.id}`);
@@ -65,7 +66,7 @@ function start(server: FixedServer) {
 }
 
 const pause = (ms: number) => new Promise(done => setTimeout(done, ms));
-const tar = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
+const tar = windows ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
 const runTar = (args: string[]) => new Promise<boolean>(resolve => {
   const child = spawn(tar, args, { windowsHide: true, stdio: 'ignore' });
   child.on('error', () => resolve(false));
@@ -151,12 +152,22 @@ async function restore(server: FixedServer, name: string) {
   }
 }
 
+const relayRunning = () => windows
+  ? spawnSync('tasklist', ['/FI', 'IMAGENAME eq playitd.exe'], { encoding: 'utf8', windowsHide: true }).stdout.includes('playitd.exe')
+  : spawnSync('pgrep', ['-x', 'playitd']).status === 0;
+const stopRelay = () => windows
+  ? spawnSync('taskkill', ['/F', '/IM', 'playitd.exe'], { windowsHide: true })
+  : spawnSync('pkill', ['-KILL', '-x', 'playitd']);
+
 /** The relay that gives the servers their outside addresses. */
 function startRelay() {
   const relay = path.join(home, 'playit');
-  const program = path.join(relay, 'playitd.exe');
-  if (!existsSync(program) || spawnSync('tasklist', ['/FI', 'IMAGENAME eq playitd.exe'], { encoding: 'utf8', windowsHide: true }).stdout.includes('playitd.exe')) return;
-  const child = spawn(program, ['--secret-path', path.join(relay, 'playit.toml'), '--log-path', path.join(relay, 'playitd.log')], { windowsHide: true, stdio: 'ignore' });
+  const program = path.join(relay, windows ? 'playitd.exe' : 'playitd');
+  const secret = path.join(relay, 'playit.toml');
+  if (!existsSync(program) || !existsSync(secret) || relayRunning()) return;
+  // On Linux the default socket sits in a folder only root can write to.
+  const socket = windows ? [] : ['--socket-path', path.join(relay, 'playitd.sock')];
+  const child = spawn(program, ['--secret-path', secret, '--log-path', path.join(relay, 'playitd.log'), ...socket], { windowsHide: true, stdio: 'ignore' });
   child.on('error', error => log('relay: ' + error.message));
 }
 
@@ -204,7 +215,7 @@ async function watch() {
     if (unreachable >= 5) {
       log('no outside address answers, restarting the relay');
       unreachable = 0;
-      spawnSync('taskkill', ['/F', '/IM', 'playitd.exe'], { windowsHide: true });
+      stopRelay();
       startRelay();
     }
   } catch (error) { log('watch: ' + (error as Error).message); }
@@ -213,6 +224,11 @@ async function watch() {
 
 /** Games left behind by a host that was killed would keep the ports and worlds locked. */
 function stopLeftovers() {
+  if (!windows) {
+    const pattern = path.join(home, 'jars').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    spawnSync('pkill', ['-KILL', '-f', '--', `-jar ${pattern}/`]);
+    return;
+  }
   const jars = path.join(home, 'jars').replaceAll("'", "''");
   spawnSync('powershell', ['-NoProfile', '-Command', `Get-CimInstance Win32_Process -Filter "Name='java.exe'" | Where-Object { $_.CommandLine -like '*${jars}*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }`], { windowsHide: true });
 }
