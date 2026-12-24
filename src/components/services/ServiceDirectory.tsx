@@ -14,7 +14,7 @@ export default function ServiceDirectory({audience=null,isApp=false,initialQuery
  const canShow=useSchoolServiceVisibility(),reduce=useReducedMotion(),input=useRef<HTMLInputElement>(null);
  function clearSearch(){setQuery('');input.current?.focus()}
  // Four plain categories on screen; the finer groups stay in serviceNavigation.
- const sections=[{id:'school',title:'학교생활',from:['school']},{id:'build',title:'만들기·개발',from:['ai','compute','deploy','research','making']},{id:'community',title:'커뮤니티·소식',from:['community']},{id:'help',title:'앱·도움말',from:['app','knowledge']}];
+ const sections=[{id:'school',title:'학교생활',from:['school']},{id:'build',title:'만들기·개발',from:['compute','deploy','research','making']},{id:'community',title:'커뮤니티·소식',from:['community']},{id:'help',title:'앱·도움말',from:['app','knowledge']}];
  const merged=sections.map(({id,title,from})=>({id,title,services:serviceGroups.filter(group=>from.includes(group.id)).flatMap(group=>group.services)}));
  const [query,setQuery]=useState(initialQuery),[category,setCategory]=useState(()=>sections.find(section=>section.id===initialCategory||section.from.includes(initialCategory))?.id||'all');
  // At rest the home shows only the pinned buttons; the full list appears while searching.

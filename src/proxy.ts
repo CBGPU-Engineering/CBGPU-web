@@ -7,7 +7,6 @@ import{isPublicBrowsingPath}from'./lib/publicPaths';
 import {scopedAccountMode} from './lib/deployAccess';
 import {manufacturingStorageReadPath} from './lib/manufacturingStoragePath';
 import {backendProxyTarget} from './lib/backendProxyTarget';
-import {appIdForHost} from './lib/appHost';
 import {gpuPageRoute} from './lib/gpuHost';
 
 const publicPages = new Set(['/', '/services', '/contact', '/download', '/privacy']);
@@ -19,8 +18,7 @@ export function proxy(request: NextRequest) {
   if(process.env.CBGPU_DEMO==='1'){
     if(!['localhost','127.0.0.1'].includes(request.headers.get('host')?.split(':')[0]||''))return new NextResponse('Local demo only',{status:403});
     if(process.env.CBGPU_DEMO_PUBLIC_ROUTES==='1'&&(path==='/api/public'||path.startsWith('/api/public/')||path==='/api/public-assets'||path.startsWith('/api/public-assets/')))return NextResponse.next();
-    // The local model is the one integration the demo can run for real, and only when asked to.
-    if(process.env.OLLAMA_URL&&(path==='/api/build'||path==='/api/publish'||path==='/api/ask'||path==='/api/chat'||path==='/api/minecraft'||path.startsWith('/api/hosted/')||path.startsWith('/hosted/')))return NextResponse.next();
+    if(path==='/api/minecraft'&&process.env.OLLAMA_URL)return NextResponse.next();
     if(path==='/api'||path.startsWith('/api/')||path.startsWith('/backend/'))return NextResponse.rewrite(new URL(request.nextUrl.pathname+request.nextUrl.search,'http://127.0.0.1:'+Number(process.env.CBGPU_DEMO_API_PORT||54329)));
     // Loopback-only visual checks can exercise the real desktop frame as well as the app.
     const mode=request.nextUrl.searchParams.get('mode')==='researcher'?'researcher':'student',desktop=request.nextUrl.searchParams.get('demo-frame')==='web';
@@ -53,13 +51,6 @@ export function proxy(request: NextRequest) {
   if(gpu){
     if('redirect' in gpu)return NextResponse.redirect(gpu.redirect,307);
     const url=request.nextUrl.clone();url.protocol='http:';url.pathname=gpu.rewrite;return NextResponse.rewrite(url);
-  }
-  // A published app's subdomain serves that app and its data only, never the rest of the site.
-  const appId=appIdForHost(rawHost,process.env.CBGPU_APPS_DOMAIN);
-  if(appId){
-    if(path.startsWith('/api/hosted/'+appId+'/'))return NextResponse.next();
-    if(path!=='/')return new NextResponse('Not found',{status:404});
-    const url=request.nextUrl.clone();url.protocol='http:';url.pathname='/hosted/'+appId;return NextResponse.rewrite(url);
   }
   const manufacturingHost=['manufacturing.cbgpu.com','print.cbgpu.com','laser.cbgpu.com'].includes(host);
   if((path==='/api/public-assets'||path.startsWith('/api/public-assets/'))&&!['cbgpu.com','www.cbgpu.com','app.cbgpu.com','student.cbgpu.com','researcher.cbgpu.com','developer.cbgpu.com'].includes(host))return new NextResponse('Not found',{status:404});

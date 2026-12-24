@@ -1,0 +1,70 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Isaac Sim</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font:14px sans-serif}canvas{display:block;width:100%;height:100%;object-fit:contain;touch-action:none;outline:none}#out{position:fixed;left:8px;bottom:8px;background:#000a;padding:4px 8px;pointer-events:none}#login{position:fixed;inset:0;place-content:center;gap:12px;background:#111827;display:grid}#login[hidden]{display:none}input{font-size:18px;padding:10px}button{font-size:16px;min-height:44px}</style>
+<canvas id="screen" tabindex="0"></canvas><div id="out" hidden>연결하는 중…</div>
+<form id="login"><label for="pw">비밀번호</label><input id="pw" type="password" autocomplete="off"><button>들어가기</button><span id="why"></span></form>
+<script>
+let socket, decoder, started, count = 0, size = 0, delay = 0, time = 0, signedIn = false;
+const canvas = document.getElementById('screen'), paint = canvas.getContext('2d');
+const out = document.getElementById('out'), form = document.getElementById('login');
+const send = data => socket?.readyState === 1 && socket.send(JSON.stringify(data));
+
+function open() {
+  started = false;
+  decoder = new VideoDecoder({
+    output: frame => {
+      if (canvas.width !== frame.displayWidth || canvas.height !== frame.displayHeight) { canvas.width = frame.displayWidth; canvas.height = frame.displayHeight; }
+      paint.drawImage(frame, 0, 0); frame.close(); count++;
+    },
+    error: () => open(),
+  });
+  decoder.configure({ codec: 'avc1.64002A', optimizeForLatency: true });
+}
+
+function connect() {
+  socket?.close(); open();
+  const mine = socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws-view`);
+  mine.binaryType = 'arraybuffer';
+  mine.onmessage = e => {
+    if (typeof e.data === 'string') return delay = Math.round(performance.now() - e.data.slice(5));
+    mine.send('a');
+    const data = new Uint8Array(e.data), key = data[0] === 1;
+    size += data.length;
+    if (!started && !key) return;
+    started = true;
+    decoder.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: time += 16667, data: data.subarray(1) }));
+  };
+  mine.onclose = () => { if (socket === mine && !document.hidden) out.textContent = '연결이 끊겼어요. 새로고침해 주세요.'; };
+}
+
+setInterval(() => {
+  if (socket?.readyState !== 1) return;
+  socket.send('ping ' + performance.now());
+  out.textContent = `${canvas.width}x${canvas.height} ${count / 2}fps ${(size * 8 / 2e6).toFixed(1)}Mbps 왕복 ${delay}ms`;
+  window.lastStats = out.textContent; count = size = 0;
+}, 2000);
+
+form.onsubmit = async e => {
+  e.preventDefault();
+  if (!window.VideoDecoder) return why.textContent = '이 브라우저는 지원하지 않아요. Chrome이나 Edge를 써 주세요.';
+  const answer = await fetch('/login', { method: 'POST', body: pw.value.trim() });
+  if (!answer.ok) return why.textContent = answer.status === 429 ? '너무 많이 틀려서 잠겼어요.' : '비밀번호가 달라요.';
+  signedIn = true; form.hidden = true; out.hidden = false; connect(); canvas.focus();
+};
+
+const position = e => {
+  const box = canvas.getBoundingClientRect(), scale = Math.min(box.width / canvas.width, box.height / canvas.height);
+  const x = (e.clientX - box.left - (box.width - canvas.width * scale) / 2) / (canvas.width * scale);
+  const y = (e.clientY - box.top - (box.height - canvas.height * scale) / 2) / (canvas.height * scale);
+  send({ t: 'm', x, y });
+};
+canvas.onpointermove = position;
+canvas.onpointerdown = e => { canvas.focus(); canvas.setPointerCapture(e.pointerId); position(e); send({ t: 'd', b: e.button }); e.preventDefault(); };
+canvas.onpointerup = e => { position(e); send({ t: 'u', b: e.button }); };
+canvas.oncontextmenu = e => e.preventDefault();
+canvas.addEventListener('wheel', e => { e.preventDefault(); send({ t: 'w', d: Math.round(e.deltaY) }); }, { passive: false });
+canvas.onkeydown = e => { e.preventDefault(); send({ t: 'kd', k: e.keyCode, c: e.code, key: e.key }); };
+canvas.onkeyup = e => { e.preventDefault(); send({ t: 'ku', k: e.keyCode, c: e.code, key: e.key }); };
+canvas.onblur = () => send({ t: 'release' });
+// A hidden tab stops the transfer; coming back reconnects. The simulation keeps running.
+document.addEventListener('visibilitychange', () => { if (!signedIn) return; if (document.hidden) { send({ t: 'release' }); socket?.close(); } else connect(); });
+</script>

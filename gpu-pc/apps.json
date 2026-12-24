@@ -1,0 +1,28 @@
+{
+  "resolve": {
+    "name": "DaVinci Resolve",
+    "launch": ["C:\\Program Files\\Blackmagic Design\\DaVinci Resolve\\Resolve.exe"],
+    "folders": ["C:\\Program Files\\Blackmagic Design\\", "C:\\Program Files (x86)\\Blackmagic Design\\"]
+  },
+  "unity": {
+    "name": "Unity",
+    "launch": ["C:\\Program Files\\Unity Hub\\Unity Hub.exe", "C:\\Program Files\\Unity\\Hub\\Editor\\*\\Editor\\Unity.exe"],
+    "folders": ["C:\\Program Files\\Unity Hub\\", "C:\\Program Files\\Unity\\"]
+  },
+  "rider": {
+    "name": "JetBrains Rider",
+    "launch": ["C:\\Program Files\\JetBrains\\JetBrains Rider*\\bin\\rider64.exe"],
+    "folders": ["C:\\Program Files\\JetBrains\\"]
+  },
+  "github": {
+    "name": "GitHub Desktop",
+    "launch": ["%LOCALAPPDATA%\\GitHubDesktop\\GitHubDesktop.exe"],
+    "folders": [],
+    "publisher": "GitHub, Inc."
+  },
+  "vscode": {
+    "name": "Visual Studio Code",
+    "launch": ["C:\\Program Files\\Microsoft VS Code\\Code.exe"],
+    "folders": ["C:\\Program Files\\Microsoft VS Code\\"]
+  }
+}

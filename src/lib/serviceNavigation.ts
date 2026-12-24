@@ -1,5 +1,5 @@
 import type {LucideIcon} from 'lucide-react';
-import { BookOpen, CalendarDays, UtensilsCrossed, Music, Cpu, Server, Printer, NotebookPen, FolderOpen, Users, Vote, Newspaper, Wrench, Gamepad2, Trophy, Globe, TerminalSquare, Scissors, Smartphone, Sparkles, Code2, MessageCircle } from 'lucide-react';
+import { BookOpen, CalendarDays, UtensilsCrossed, Music, Cpu, Server, Printer, NotebookPen, FolderOpen, Users, Vote, Newspaper, Wrench, Gamepad2, Trophy, Globe, TerminalSquare, Scissors, Smartphone, Code2, MessageCircle } from 'lucide-react';
 
 // 홈, 하단 탐색, 전체 서비스가 같은 이름과 순서를 사용한다.
 export type Service = {href:string;label:string;description:string;icon:LucideIcon;keywords?:string};
@@ -12,10 +12,10 @@ export const serviceGroups: {id:string;title:string;services:Service[]}[] = [
     { href: '/clubs', label: '동아리', description: '우리 학교 동아리 홍보와 모집 신청', icon: Users, keywords: '동아리 모집 홍보 부원 신청 접수 동아리소개' },
     { href: '/materials', label: '자료 공유', description: '학습·연구 자료 찾기', icon: FolderOpen, keywords: '파일 태그 학습자료 자료공유 업로드 올리기 다운로드 공유' },
   ] },
-  {id:'ai',title:'AI',services:[{href:'/ai',label:'CBGPU AI',description:'말로 설명해 웹페이지 만들기',icon:Sparkles,keywords:'AI 인공지능 채팅 chatgpt 프롬프트 최적화 전사 검색 모델 API CLI 코딩 에이전트'}]},
   {id:'compute',title:'GPU 사용',services:[
     {href:'/compute',label:'학교 GPU',description:'학교별 GPU 예약과 Jupyter 실행',icon:Cpu,keywords:'학교 GPU 서버 노트북 주피터 jupyter 예약'},
     {href:'/dashboard',label:'GPU 예약',description:'사용 가능한 GPU 확인과 예약',icon:Cpu,keywords:'GPU 대여 컴퓨팅 그래픽카드 주피터 jupyter 실험 학습'},
+    {href:'/pc',label:'GPU 컴퓨터 예약',description:'컴퓨터 앞에서 쓰는 시간 예약',icon:Cpu,keywords:'컴퓨터 예약 다빈치 resolve 유니티 unity rider vscode isaac sim 영상편집 게임개발'},
     {href:'/dashboard/ssh-guide',label:'GPU 접속 안내',description:'Jupyter·SSH 접속 방법',icon:TerminalSquare,keywords:'ssh 원격 터미널 vscode 주피터 jupyter 연결'},
   ]},
   {id:'deploy',title:'웹사이트·서버 배포',services:[

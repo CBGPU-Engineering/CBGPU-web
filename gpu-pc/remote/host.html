@@ -1,0 +1,48 @@
+<!doctype html><meta charset="utf-8"><title>CBGPU capture</title>
+<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}video{position:fixed;left:0;top:0;width:100%;height:100%}</style>
+<video id="remote-video" tabindex="-1" autoplay playsinline muted></video><audio id="remote-audio" muted></audio>
+<script type="module">
+import { AppStreamer, StreamType } from '/library.js';
+const key = new URLSearchParams(location.search).get('key');
+const video = document.getElementById('remote-video');
+const log = text => fetch('/log', { method: 'POST', body: 'host: ' + text });
+
+// Isaac Sim's own streaming, from this same computer.
+AppStreamer.connect({
+  streamSource: StreamType.DIRECT,
+  streamConfig: {
+    videoElementId: 'remote-video', audioElementId: 'remote-audio', authenticate: false, maxReconnects: 20,
+    signalingServer: '127.0.0.1', signalingPort: 49100, mediaServer: '127.0.0.1',
+    width: 1920, height: 1080, fps: 60, nativeTouchEvents: false,
+    onStart: message => log('isaac stream ' + message.status),
+  },
+}).catch(error => log('isaac stream failed: ' + JSON.stringify(error)));
+video.addEventListener('playing', () => { video.focus(); log(`receiving ${video.videoWidth}x${video.videoHeight}`); });
+
+// Hand the frames to the server, encoded on the graphics card, only while someone is watching.
+const socket = new WebSocket(`ws://127.0.0.1:${location.port}/ws-host?key=${key}`);
+let encoder, reader, wantKey = true;
+const stop = () => { reader?.cancel(); if (encoder && encoder.state !== 'closed') encoder.close(); reader = encoder = null; };
+socket.onmessage = async e => {
+  if (e.data === 'key') { wantKey = true; return; }
+  stop();
+  if (e.data !== 'start') return;
+  while (!video.videoWidth) await new Promise(r => setTimeout(r, 300));
+  const track = video.captureStream().getVideoTracks()[0];
+  const even = n => Math.round(n / 2) * 2, scale = Math.min(1, 1080 / video.videoHeight);
+  encoder = new VideoEncoder({
+    output: chunk => { const data = new Uint8Array(chunk.byteLength + 1); data[0] = chunk.type === 'key' ? 1 : 0; chunk.copyTo(data.subarray(1)); socket.send(data); },
+    error: error => log('encoder: ' + error.message),
+  });
+  encoder.configure({ codec: 'avc1.64002A', width: even(video.videoWidth * scale), height: even(video.videoHeight * scale), bitrate: 8_000_000, framerate: 60, latencyMode: 'realtime', hardwareAcceleration: 'prefer-hardware', avc: { format: 'annexb' } });
+  wantKey = true;
+  const mine = reader = new MediaStreamTrackProcessor({ track }).readable.getReader();
+  for (;;) {
+    const { value: frame, done } = await mine.read().catch(() => ({ done: true }));
+    if (done || mine !== reader) { frame?.close(); return; }
+    if (encoder.encodeQueueSize < 2) { encoder.encode(frame, { keyFrame: wantKey }); wantKey = false; }
+    frame.close();
+  }
+};
+socket.onclose = stop;
+</script>
