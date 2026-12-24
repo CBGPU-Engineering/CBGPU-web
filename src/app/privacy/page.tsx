@@ -1,4 +1,3 @@
-import KakaoPageAd from '@/components/ads/KakaoPageAd';
 export const metadata = {
   title: '개인정보처리방침',
   description: 'CBGPU 서비스의 개인정보 수집, 이용 및 보호에 관한 안내입니다.',
@@ -20,7 +19,6 @@ export default function PrivacyPage() {
         서비스 이용을 위해 아래와 같이 개인정보를 수집·이용하며, 관련 법령을 준수합니다.
       </p>
 
-      <KakaoPageAd placement="platform" contentReady/>
 
       <Section title="1. 수집하는 정보">
         <ul className="list-disc pl-5 space-y-1.5">
@@ -46,7 +44,7 @@ export default function PrivacyPage() {
         <p>
           데이터베이스·인증·파일은 CBGPU 운영 서버에서 처리하며, 오픈소스 Supabase 구성요소를 사용합니다.
           안드로이드 푸시 알림에는 Firebase Cloud Messaging을 사용하고, 인증·알림 이메일은 설정된 이메일 발송 제공업체를 통해 전달합니다.
-          제3자에게 계정 정보를 판매하지 않습니다. CBGPU는 광고 호출 인자로 이름·학번·이메일이나 비공개 프로젝트 내용을 전달하지 않습니다.
+          제3자에게 계정 정보를 판매하지 않습니다.
         </p>
       </Section>
 
@@ -69,12 +67,7 @@ export default function PrivacyPage() {
         <p>방문 수와 서비스 상태를 확인하기 위해 임의의 브라우저 식별자를 최대 30일 동안 쿠키에 저장합니다. 방문 통계에는 이메일 주소, IP 주소, 페이지 내용이 저장되지 않으며, 일별로 변환된 식별자와 방문 횟수만 최대 30일 보관합니다. 브라우저의 추적 거부 설정을 지원합니다.</p>
       </Section>
 
-      <Section title="7. 카카오 애드핏 광고">
-        <p>로그인 여부와 관계없이 공개 콘텐츠를 보는 화면에는 페이지마다 최대 한 개의 카카오 애드핏 배너 광고가 표시될 수 있습니다. 학교 콘텐츠는 해당 학교가 광고를 허용한 경우에만 표시합니다. 로그인·회원가입, 관리자·개발자 도구, 개인 AI 대화 등 보호된 화면에서는 애드핏 광고를 불러오지 않습니다. 광고가 표시되는 화면에서 카카오의 외부 스크립트를 불러오며, 광고 요청 과정에서 IP 주소·브라우저 정보·광고 식별 및 쿠키 등은 카카오의 정책에 따라 처리될 수 있습니다. 광고 차단으로 배너가 표시되지 않아도 CBGPU의 기능은 이용할 수 있습니다.</p>
-        <p><a className="underline underline-offset-4" href="https://privacy.kakao.com/" target="_blank" rel="noopener noreferrer">카카오 개인정보처리방침 보기</a></p>
-      </Section>
-
-      <Section title="8. 문의처">
+      <Section title="7. 문의처">
         <p className="text-muted-foreground">
           <a className="underline underline-offset-4" href="mailto:info@cbgpu.com">info@cbgpu.com</a>
         </p>

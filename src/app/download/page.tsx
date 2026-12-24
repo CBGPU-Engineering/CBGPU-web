@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { QRCodeSVG } from 'qrcode.react';
 import Link from 'next/link';
-import KakaoPageAd from '@/components/ads/KakaoPageAd';
 import {
   Cpu, Printer, Server, CalendarDays, UtensilsCrossed, LayoutGrid, Smartphone, ShieldCheck,
 } from 'lucide-react';
@@ -124,6 +123,6 @@ export default function DownloadPage() {
         </div>
       </div>
     </section>
-    <KakaoPageAd placement="platform" contentReady/></>
+    </>
   );
 }

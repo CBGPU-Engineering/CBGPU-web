@@ -1,5 +1,4 @@
 'use client';
-import KakaoPageAd from '@/components/ads/KakaoPageAd';
 import { useRef, useState } from 'react';
 import { boundedClientRequest } from '@/lib/boundedClientRequest';
 import { Button } from '@/components/ui/button';
@@ -69,7 +68,6 @@ export default function ContactPage() {
         </p>
       </div>
 
-      <KakaoPageAd placement="platform" contentReady/>
       <form onSubmit={handleSubmit} className="space-y-5 border border-border rounded-2xl p-5 sm:p-6 bg-card">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="flex flex-col gap-1.5">
