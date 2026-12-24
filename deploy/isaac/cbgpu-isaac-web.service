@@ -1,0 +1,11 @@
+[Unit]
+Description=isaac.cbgpu.com booking page (Isaac Sim)
+[Service]
+WorkingDirectory=%h/cbgpu-isaac
+EnvironmentFile=%h/.cbgpu-pc/web.env
+Environment=NODE_ENV=production
+ExecStart=%h/.local/bin/node scripts/serve.mts
+Restart=always
+RestartSec=5
+[Install]
+WantedBy=default.target

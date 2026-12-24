@@ -10,6 +10,8 @@ export function gpuPageRoute(builderUrl: string | undefined, minecraftUrl: strin
   if (/^\/(?:api|auth|backend|_next)(?:\/|$)/.test(path) || /\.[a-zA-Z0-9]+$/.test(path)) return null;
   // The app builder and chat are gone; old links to them end up at the booking page.
   if (builder && (path === '/ai' || path.startsWith('/ai/'))) return { redirect: builder.origin + '/pc' };
+  // Its address before 2026-12-24.
+  if (builder && host === 'ai.cbgpu.com' && builder.hostname !== host) return { redirect: builder.origin + '/pc' };
   const here = Object.keys(owners).filter(page => owners[page]?.hostname === host); // the first one is its home
   if (here.length && path === '/') return { rewrite: here[0] };
   if (here.includes(path)) return null;

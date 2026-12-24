@@ -15,7 +15,7 @@ export const serviceGroups: {id:string;title:string;services:Service[]}[] = [
   {id:'compute',title:'GPU 사용',services:[
     {href:'/compute',label:'학교 GPU',description:'학교별 GPU 예약과 Jupyter 실행',icon:Cpu,keywords:'학교 GPU 서버 노트북 주피터 jupyter 예약'},
     {href:'/dashboard',label:'GPU 예약',description:'사용 가능한 GPU 확인과 예약',icon:Cpu,keywords:'GPU 대여 컴퓨팅 그래픽카드 주피터 jupyter 실험 학습'},
-    {href:'/pc',label:'GPU 컴퓨터 예약',description:'컴퓨터 앞에서 쓰는 시간 예약',icon:Cpu,keywords:'컴퓨터 예약 다빈치 resolve 유니티 unity rider vscode isaac sim 영상편집 게임개발'},
+    {href:'/pc',label:'Isaac Sim',description:'브라우저에서 Isaac Sim과 VS Code 빌려 쓰기',icon:Cpu,keywords:'컴퓨터 예약 대여 vscode isaac sim lab 아이작 로봇 강화학습 시뮬레이션'},
     {href:'/dashboard/ssh-guide',label:'GPU 접속 안내',description:'Jupyter·SSH 접속 방법',icon:TerminalSquare,keywords:'ssh 원격 터미널 vscode 주피터 jupyter 연결'},
   ]},
   {id:'deploy',title:'웹사이트·서버 배포',services:[

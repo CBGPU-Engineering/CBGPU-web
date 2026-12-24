@@ -47,7 +47,7 @@ export function proxy(request: NextRequest) {
   }
   // With two computers, the GPU features live on their own subdomain (docs/GPU-COMPUTER.md).
   const officialHost=['cbgpu.com','www.cbgpu.com','app.cbgpu.com','student.cbgpu.com','researcher.cbgpu.com','developer.cbgpu.com'].includes(host);
-  const gpu=['GET','HEAD'].includes(request.method)?gpuPageRoute(process.env.CBGPU_BUILDER_URL||(officialHost?'https://ai.cbgpu.com':undefined),process.env.CBGPU_MINECRAFT_URL||(officialHost?'https://minecraft.cbgpu.com':undefined),process.env.CBGPU_MAIN_URL,host,path,request.nextUrl.search):null;
+  const gpu=['GET','HEAD'].includes(request.method)?gpuPageRoute(process.env.CBGPU_BUILDER_URL||(officialHost?'https://isaac.cbgpu.com':undefined),process.env.CBGPU_MINECRAFT_URL||(officialHost?'https://minecraft.cbgpu.com':undefined),process.env.CBGPU_MAIN_URL,host,path,request.nextUrl.search):null;
   if(gpu){
     if('redirect' in gpu)return NextResponse.redirect(gpu.redirect,307);
     const url=request.nextUrl.clone();url.protocol='http:';url.pathname=gpu.rewrite;return NextResponse.rewrite(url);

@@ -376,6 +376,11 @@ export const guides:Guide[] = [
     {title:'권한과 연결 해제',body:"기존 프로젝트 소유자·공동작업자 권한을 그대로 적용해요. MCP는 배포 기능만 제공하고 환경변수 비밀값을 반환하지 않아요. 소유자·편집자는 set_environment로 변수를 추가·수정·삭제하거나 set_environment_from_file로 지정한 로컬 .env 파일을 가져올 수 있어요. 변수 값은 결과에 표시하지 않고 기존 값과 시스템 설정을 보존해요. CLI의 env list/set/unset도 지원해요. 변경 후 재배포해야 적용돼요. 로그인 세션은 로컬 비공개 파일에 저장·자동 갱신되며, logout은 이 MCP 세션만 종료해요.",code:deploymentMcpRun+' logout',links:[{label:'MCP 전체 문서와 소스',href:'https://github.com/CBGPU-Engineering/CBGPU-mcp'}]},
   ],related:['frontend-deployment','server-deployment']},
 
+  {slug:'isaac-sim',title:'Isaac Sim',description:'브라우저에서 Isaac Sim과 VS Code를 열고 강화학습을 해요.',category:'research',features:['/pc'],sections:[
+    {title:'예약하고 열기',body:'시작 시각과 사용 시간을 골라 예약해요. 하루까지는 바로 예약되고, 더 길게 쓰려면 기간 제한 없이 사유를 적어 관리자 승인을 받아요. 한 번에 한 사람이 써요. 예약한 시간이 되면 “VS Code 열기”와 “Isaac Sim 열기” 버튼이 나와요. 예약할 때마다 새 비밀번호가 생기고, 열 때 그 비밀번호 6자리를 입력해요. 두 탭은 같은 파일을 쓰고, 집 같은 학교 밖에서도 열려요.'},
+    {title:'코딩하고 학습하기',body:'VS Code의 새 터미널에서 train --task Isaac-Cartpole을 입력하면 예제 학습이 시작돼요. 뒤에 --viz kit을 붙이면 Isaac Sim 탭에서 학습하는 모습을 볼 수 있어요. 자세한 방법은 VS Code에 있는 “시작하기.md”를 확인해 주세요.'},
+    {title:'파일 보관하기',body:'파일은 한 사람에 50GB까지 남고, 다음 예약 때 이어서 쓸 수 있어요. 탭을 닫아도 예약한 동안에는 학습이 계속 돌아가고, 예약이 끝나면 멈춰요. 30일 동안 쓰지 않으면 파일이 지워지니 중요한 파일은 따로 내려받아 주세요.'},
+  ],related:['minecraft']},
   {slug:'minecraft',title:'마인크래프트 학교 서버',description:'항상 켜져 있는 Java 서버에 접속해요.',category:'research',features:['/minecraft'],sections:[
     {title:'접속하기',body:'마인크래프트 화면에서 서버 주소를 복사한 뒤, 게임의 멀티플레이에서 서버 추가에 붙여 넣어요. Java 에디션만 들어올 수 있어요.'},
     {title:'서버 종류',body:'자바 서버, 모드 서버, 바닐라 서버 세 가지가 있어요. 화면에서 켜져 있는지와 접속한 인원을 볼 수 있어요.'},
