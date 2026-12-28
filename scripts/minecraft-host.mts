@@ -27,7 +27,7 @@ function start(server: FixedServer) {
   const item = running.get(server.id)!;
   const directory = path.join(home, 'servers', server.id);
   mkdirSync(directory, { recursive: true });
-  writeFileSync(path.join(directory, 'server.properties'), serverProperties(server.name, server.port, server.difficulty));
+  writeFileSync(path.join(directory, 'server.properties'), serverProperties(server.name, server.port));
   writeFileSync(path.join(directory, 'eula.txt'), 'eula=true\n'); // the host accepts it by running this
   // Only mods the host chose; nobody can upload their own.
   if (server.kind === 'fabric') cpSync(path.join(home, 'jars', 'fabric-mods'), path.join(directory, 'mods'), { recursive: true });
