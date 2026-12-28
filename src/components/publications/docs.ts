@@ -383,7 +383,7 @@ export const guides:Guide[] = [
   ],related:['minecraft']},
   {slug:'minecraft',title:'마인크래프트 학교 서버',description:'항상 켜져 있는 Java 서버에 접속해요.',category:'research',features:['/minecraft'],sections:[
     {title:'접속하기',body:'마인크래프트 화면에서 서버 주소를 복사한 뒤, 게임의 멀티플레이에서 서버 추가에 붙여 넣어요. Java 에디션만 들어올 수 있어요.'},
-    {title:'서버 종류',body:'자바 서버, 모드 서버, 바닐라 서버 세 가지가 있어요. 화면에서 켜져 있는지와 접속한 인원을 볼 수 있어요.'},
+    {title:'서버 종류',body:'자바 서버와 모드 서버 두 가지가 있어요. 화면에서 켜져 있는지와 접속한 인원을 볼 수 있어요.'},
     {title:'주의할 점',body:'주소를 아는 정품 계정은 누구나 들어올 수 있어요. 다른 사람의 건물을 부수지 마세요. 월드는 주기적으로 백업해요.'},
   ],related:[]},
   {

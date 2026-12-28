@@ -29,7 +29,7 @@ Cloudflare 에서 `ai`, `minecraft`, `app-*` 주소는 GPU 컴퓨터의 터널�
 
 ## 마인크래프트 서버
 
-`node scripts/minecraft-host.mts` 가 Java 서버 3개를 항상 켜 두고, 꺼지면 다시 켭니다. 웹사이트와 따로 돌아가므로 사이트를 다시 빌드해도 접속이 끊기지 않습니다. GPU 컴퓨터에는 로그인할 때 자동 실행되게 작업 스케줄러에 등록합니다. 기록은 `~/.cbgpu-minecraft/host.log` 에 남습니다.
+`node scripts/minecraft-host.mts` 가 Java 서버 2개를 항상 켜 두고, 꺼지면 다시 켭니다. 웹사이트와 따로 돌아가므로 사이트를 다시 빌드해도 접속이 끊기지 않습니다. GPU 컴퓨터에는 로그인할 때 자동 실행되게 작업 스케줄러에 등록합니다. 기록은 `~/.cbgpu-minecraft/host.log` 에 남습니다.
 허용 목록이 없어 주소를 아는 정품 계정은 누구나 들어올 수 있습니다. 다시 막으려면 `src/lib/mcRules.ts` 에서 `white-list=true`, `enforce-whitelist=true` 로 바꿉니다.
 
 자동 복구: 꺼지거나 3분 동안 응답이 없는 서버, 죽은 중계 프로그램, 5분 동안 바깥에서 닿지 않는 중계를 다시 시작합니다. 관리 프로그램 자체가 죽으면 작업 스케줄러가 5분 안에 다시 켭니다. 완전히 끄려면 작업 스케줄러에서 'CBGPU Minecraft' 를 사용 안 함으로 바꿉니다.

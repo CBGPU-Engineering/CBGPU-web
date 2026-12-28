@@ -7,7 +7,7 @@ import path from 'node:path';
 
 const home = process.env.CBGPU_MC_DIR || path.join(homedir(), '.cbgpu-minecraft');
 const [id, file] = process.argv.slice(2);
-if (!id) throw new Error('give a server: java, mod or vanilla');
+if (!id) throw new Error('give a server: java or mod');
 if (!file) console.log(readdirSync(path.join(home, 'backups', id)).sort().join('\n'));
 else {
   const token = readFileSync(path.join(home, 'control.token'), 'utf8').trim();

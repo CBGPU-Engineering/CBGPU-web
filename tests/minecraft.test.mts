@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { playersAfter, SERVERS, serverProperties } from '../src/lib/mcRules.ts';
 
-test('three fixed servers, each with its own port', () => {
-  assert.equal(new Set(SERVERS.map(server => server.port)).size, 3);
+test('two fixed servers, each with its own port', () => {
+  assert.equal(new Set(SERVERS.map(server => server.port)).size, 2);
 });
 
 test('only real accounts can join, and the console is not exposed', () => {
