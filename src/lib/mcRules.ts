@@ -3,11 +3,10 @@
 export const MEMORY_GB = 4;
 export const MAX_PLAYERS = 30;
 
-/** The three servers, always on. Each has its own port and, in the same order, its own outside address. */
+/** The servers, always on. Each has its own port and, in the same order, its own outside address. */
 export const SERVERS = [
   { id: 'java', name: '자바 서버', kind: 'paper', port: 25565, label: 'Java · Paper', text: 'PC용 26.4.1' },
   { id: 'mod', name: '모드 서버', kind: 'fabric', port: 25566, label: 'Java · Fabric', text: 'PC용 26.4.1. 성능 모드(Lithium)와 Fabric API가 들어 있어요.' },
-  { id: 'vanilla', name: '바닐라 서버', kind: 'vanilla', port: 25567, label: 'Java · 바닐라', text: 'PC용 최신 버전. 모장이 만든 그대로예요.' },
 ] as const;
 
 export type FixedServer = typeof SERVERS[number];
