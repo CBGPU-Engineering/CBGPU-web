@@ -52,7 +52,7 @@ const SSH_CONFIG = `Host cbgpu-gateway
   Port 10000
   ProxyCommand openssl s_client -quiet -verify_return_error -verify_hostname ${GATEWAY_HOST} -connect ${GATEWAY_HOST}:10000 -servername ${GATEWAY_HOST}
 
-${[1, 2, 3, 4].map((gpu) => `Host cbgpu-gpu${gpu}
+${[1, 2, 3].map((gpu) => `Host cbgpu-gpu${gpu}
   HostName 100.100.136.37
   Port ${2200 + gpu}
   User root
@@ -62,7 +62,7 @@ const SCHOOL_SSH_CONFIG = `Host cbgpu-gateway-school
   Port 22220
   User gateway
 
-${[1, 2, 3, 4].map((gpu) => `Host cbgpu-gpu${gpu}-school
+${[1, 2, 3].map((gpu) => `Host cbgpu-gpu${gpu}-school
   HostName 100.100.136.37
   Port ${2200 + gpu}
   User root
@@ -155,14 +155,14 @@ export default function GpuSshGuidePage() {
           </div>
           <pre className="overflow-x-auto p-4 text-sm leading-relaxed"><code>{SCHOOL_SSH_CONFIG}</code></pre>
         </div>
-        <p className="text-sm text-muted-foreground">예약한 GPU 번호로 <code>ssh cbgpu-gpu4-school</code>처럼 접속하세요. 처음 표시되는 게이트웨이 키 지문은 <code>SHA256:f0MfUHiEtvydl+erJ8c79MkiuUDvqdamm1X9jVB+n8k</code>예요.</p>
+        <p className="text-sm text-muted-foreground">예약한 GPU 번호로 <code>ssh cbgpu-gpu3-school</code>처럼 접속하세요. 처음 표시되는 게이트웨이 키 지문은 <code>SHA256:f0MfUHiEtvydl+erJ8c79MkiuUDvqdamm1X9jVB+n8k</code>예요.</p>
       </section>
 
       <section className="space-y-4 rounded-2xl border bg-card p-5 sm:p-6">
         <h2 className="text-lg font-bold">5. 예약한 GPU에 접속하기</h2>
         <p className="text-sm text-muted-foreground">승인된 예약 시간에 해당 GPU의 명령어를 실행해 주세요. Tailscale 초대는 필요 없어요.</p>
         <div className="space-y-3">
-          {[1, 2, 3, 4].map((gpu) => (
+          {[1, 2, 3].map((gpu) => (
             <div key={gpu} className="space-y-1.5">
               <p className="text-sm font-bold text-muted-foreground">GPU #{gpu}</p>
               <Command value={`ssh cbgpu-gpu${gpu}`} />
