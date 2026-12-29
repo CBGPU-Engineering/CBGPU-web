@@ -52,7 +52,7 @@ function DashboardSession() {
   const [cancelTarget, setCancelTarget] = useState<{ id: string; status: string } | null>(null);
   const [endTarget, setEndTarget] = useState<string | null>(null);
   const [endpoints, setEndpoints] = useState<GpuEndpoint[]>(FALLBACK_GPU_ENDPOINTS);
-  const [gpuStatus, setGpuStatus] = useState<Record<number, 'online'|'offline'|'checking'|'unknown'>>({1:'checking',2:'checking',3:'checking',4:'checking'});
+  const [gpuStatus, setGpuStatus] = useState<Record<number, 'online'|'offline'|'checking'|'unknown'>>({1:'checking',2:'checking',3:'checking'});
   const [statusRefreshing, setStatusRefreshing] = useState(false);
   const statusRequest = useRef(0);
   const [statusCheckedAt, setStatusCheckedAt] = useState('');
@@ -229,12 +229,12 @@ function DashboardSession() {
       if (!res.ok) throw new Error('GPU status unavailable');
       const data = await res.json();
       if (!Array.isArray(data.gpus)) throw new Error('GPU status unavailable');
-      const map: Record<number, 'online'|'offline'|'unknown'> = {1:'unknown',2:'unknown',3:'unknown',4:'unknown'};
-      for (const gpu of data.gpus) if ([1,2,3,4].includes(gpu.id) && ['online','offline'].includes(gpu.status)) map[gpu.id]=gpu.status;
+      const map: Record<number, 'online'|'offline'|'unknown'> = {1:'unknown',2:'unknown',3:'unknown'};
+      for (const gpu of data.gpus) if ([1,2,3].includes(gpu.id) && ['online','offline'].includes(gpu.status)) map[gpu.id]=gpu.status;
       if (request !== statusRequest.current) return;
       setGpuStatus(map);
       setStatusCheckedAt(typeof data.checkedAt==='string'?data.checkedAt:'');
-    } catch { if (request === statusRequest.current) { setGpuStatus({1:'unknown',2:'unknown',3:'unknown',4:'unknown'});setStatusCheckedAt(''); } }
+    } catch { if (request === statusRequest.current) { setGpuStatus({1:'unknown',2:'unknown',3:'unknown'});setStatusCheckedAt(''); } }
     finally { if (request === statusRequest.current) setStatusRefreshing(false); }
   };
 
@@ -276,9 +276,9 @@ function DashboardSession() {
     const map: Record<number, number> = {1:0,2:0,3:0,4:0};
     data.forEach((r: any) => {
       const h = (new Date(r.end_time).getTime() - new Date(r.start_time).getTime()) / 3600000;
-      if (r.gpu_id >= 1 && r.gpu_id <= 4) map[r.gpu_id] += h;
+      if (r.gpu_id >= 1 && r.gpu_id <= 3) map[r.gpu_id] += h;
     });
-    setStatsData([1,2,3,4].map(id => ({ gpu_id: id, hours: Math.round(map[id] * 10) / 10 })));
+    setStatsData([1,2,3].map(id => ({ gpu_id: id, hours: Math.round(map[id] * 10) / 10 })));
   };
 
   // push 알림 체크
@@ -333,7 +333,7 @@ function DashboardSession() {
             <div className="h-1 w-20 bg-primary rounded-full"></div>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            {[1,2,3,4].map(id => {
+            {[1,2,3].map(id => {
               const st = gpuStatus[id];
               return (
                 <ResourceStatus key={id} value={st||'unknown'} className="inline-flex items-center gap-1.5 px-2.5 py-2 bg-muted rounded-xl border border-border/40">
@@ -372,7 +372,7 @@ function DashboardSession() {
                 </Button>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3 px-4 md:px-6 py-3 border-b bg-muted/20"><span className="text-sm font-medium text-muted-foreground">예약할 GPU</span><ResourceSelection label="캘린더에서 예약할 GPU 선택" value={String(selectedGpuId)} onChange={value=>setSelectedGpuId(Number(value))} items={[1,2,3,4].map(id=>({value:String(id),label:<span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className={cn('size-1.5 rounded-full',GPU_COLORS[id].dot)}/>#{id}</span>}))}/></div>
+              <div className="flex flex-wrap items-center gap-3 px-4 md:px-6 py-3 border-b bg-muted/20"><span className="text-sm font-medium text-muted-foreground">예약할 GPU</span><ResourceSelection label="캘린더에서 예약할 GPU 선택" value={String(selectedGpuId)} onChange={value=>setSelectedGpuId(Number(value))} items={[1,2,3].map(id=>({value:String(id),label:<span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className={cn('size-1.5 rounded-full',GPU_COLORS[id].dot)}/>#{id}</span>}))}/></div>
 
               <div className="grid grid-cols-7 border-b">
                 {WEEKDAYS.map(d => (
@@ -478,7 +478,7 @@ function DashboardSession() {
             <p className="text-sm text-muted-foreground font-bold">GPU와 이용 시간을 선택해 예약을 신청해 주세요.</p>
           </div>
           <ResourceSelection label="GPU 예약 선택"
-            items={[1,2,3,4].map(id => ({ value: String(id), label: `GPU #${id}` }))}
+            items={[1,2,3].map(id => ({ value: String(id), label: `GPU #${id}` }))}
             value={String(selectedGpuId)}
             onChange={(v) => setSelectedGpuId(Number(v))}
           />
