@@ -4,10 +4,9 @@ export type GpuEndpoint = { gpu_id: number; public_url: string; internal_host: s
 
 /** DB(gpu_endpoints)를 읽지 못할 때만 쓰는 마지막 수단 — 정상 값은 DB가 가진다. */
 export const FALLBACK_GPU_ENDPOINTS: GpuEndpoint[] = [
-  { gpu_id: 1, public_url: 'https://gpu.cbgpu.com/1/', internal_host: '10.138.23.12', internal_port: 8001 },
-  { gpu_id: 2, public_url: 'https://gpu.cbgpu.com/2/', internal_host: '10.138.23.12', internal_port: 8002 },
-  { gpu_id: 3, public_url: 'https://gpu.cbgpu.com/3/', internal_host: '10.138.23.12', internal_port: 8003 },
-  { gpu_id: 4, public_url: 'https://gpu.cbgpu.com/4/', internal_host: '10.138.23.12', internal_port: 8004 },
+  { gpu_id: 1, public_url: 'https://gpu.cbgpu.com/1/', internal_host: '10.138.23.17', internal_port: 8001 },
+  { gpu_id: 2, public_url: 'https://gpu.cbgpu.com/2/', internal_host: '10.138.23.17', internal_port: 8002 },
+  { gpu_id: 3, public_url: 'https://gpu.cbgpu.com/3/', internal_host: '10.138.23.17', internal_port: 8003 },
 ];
 
 export async function fetchGpuEndpoints(): Promise<GpuEndpoint[]> {
