@@ -940,10 +940,6 @@ export const guides:Guide[] = [
           {
             "label": "GPU #3 Jupyter",
             "href": "https://gpu.cbgpu.com/3/"
-          },
-          {
-            "label": "GPU #4 Jupyter",
-            "href": "https://gpu.cbgpu.com/4/"
           }
         ]
       },

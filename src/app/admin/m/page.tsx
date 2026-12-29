@@ -121,7 +121,7 @@ export default function MobileAdminPage(){
 
     <Input type="search" aria-label="GPU 예약 검색" value={gpuQuery} onChange={event=>setGpuQuery(event.target.value)} placeholder="이름, 학번, 이메일, GPU, 이용 목적" className="min-h-11"/>
     <div className="flex flex-wrap gap-2" aria-label="GPU 예약 상태">{gpuViews.map(view=><Button key={view.id} type="button" variant={gpuView===view.id?'default':'outline'} aria-pressed={gpuView===view.id} className="min-h-11" onClick={()=>setGpuView(view.id)}>{view.label}</Button>)}</div>
-    <label className="grid gap-1 text-sm"><span>GPU 번호</span><Dropdown aria-label="GPU 번호 필터" value={gpuFilter} onChange={event=>setGpuFilter(event.target.value)} className="w-full"><option value="all">모든 GPU</option>{[1,2,3,4].map(id=><option key={id} value={String(id)}>{t("GPU #")}{id}</option>)}</Dropdown></label>
+    <label className="grid gap-1 text-sm"><span>GPU 번호</span><Dropdown aria-label="GPU 번호 필터" value={gpuFilter} onChange={event=>setGpuFilter(event.target.value)} className="w-full"><option value="all">모든 GPU</option>{[1,2,3].map(id=><option key={id} value={String(id)}>{t("GPU #")}{id}</option>)}</Dropdown></label>
     <p role="status" className="text-sm text-muted-foreground">{loading?'새로 불러오는 중…':`조회 ${reservations.length}건 · 검색 결과 ${gpuHistory.length}건 · ${Math.min(visibleGpu,gpuHistory.length)}건 표시`}</p>
     {loadedAt&&<p className="text-xs text-muted-foreground">마지막 조회 · {fmt(loadedAt)}</p>}
    </div>
