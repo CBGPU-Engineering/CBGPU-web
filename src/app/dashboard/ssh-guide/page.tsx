@@ -58,7 +58,7 @@ ${[1, 2, 3].map((gpu) => `Host cbgpu-gpu${gpu}
   User root
   ProxyJump cbgpu-gateway`).join('\n\n')}`;
 const SCHOOL_SSH_CONFIG = `Host cbgpu-gateway-school
-  HostName 10.138.23.12
+  HostName 10.138.23.17
   Port 22220
   User gateway
 

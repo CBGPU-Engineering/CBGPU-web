@@ -205,7 +205,7 @@ export default function ServerDetailPage() {
   const serverHost = project.access_scope === 'private'
     ? (process.env.NEXT_PUBLIC_CPU_SERVER_TAILSCALE_HOST || '100.100.136.37')
     : project.access_scope === 'school'
-      ? (process.env.NEXT_PUBLIC_CPU_SERVER_SCHOOL_HOST || '10.138.23.12')
+      ? (process.env.NEXT_PUBLIC_CPU_SERVER_SCHOOL_HOST || '10.138.23.17')
       : null;
   const serverUrl: string | null = isPublic
     ? (`https://${domainSlug||('server-'+project.id.slice(0,8))}.server.cbgpu.com`)
