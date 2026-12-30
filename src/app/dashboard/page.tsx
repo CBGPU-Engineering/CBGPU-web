@@ -4,6 +4,7 @@ import GpuReservationExtension from '@/components/gpu/GpuReservationExtension';
 import { useEffect, useState, useRef, Fragment } from 'react';
 import { supabase } from '@/lib/supabase';
 import { fetchGpuEndpoints, FALLBACK_GPU_ENDPOINTS, type GpuEndpoint } from '@/lib/gpuEndpoints';
+import { BOOKABLE_GPU_IDS, EGPU_ID, EGPU_NAME, gpuLabel, isPhysicalGpu } from '@/lib/gpuCatalog';
 import GPUCard from '@/components/GPUCard';
 import WeeklyGPUCard from '@/components/WeeklyGPUCard';
 import { Button } from '@/components/ui/button';
@@ -27,6 +28,7 @@ const GPU_COLORS: Record<number, { bg: string; text: string; border: string; dot
   2: { bg: 'bg-violet-500/15',  text: 'text-violet-600',  border: 'border-violet-500/30',  dot: 'bg-violet-500' },
   3: { bg: 'bg-emerald-500/15', text: 'text-emerald-600', border: 'border-emerald-500/30', dot: 'bg-emerald-500' },
   4: { bg: 'bg-orange-500/15',  text: 'text-orange-600',  border: 'border-orange-500/30',  dot: 'bg-orange-500' },
+  [EGPU_ID]: { bg: 'bg-cyan-500/15', text: 'text-cyan-600', border: 'border-cyan-500/30', dot: 'bg-cyan-500' },
 };
 const WEEKDAYS = ['월', '화', '수', '목', '금', '토', '일'];
 
@@ -143,7 +145,7 @@ function DashboardSession() {
       .eq('user_id', user.id)
       .eq('status', 'approved');
 
-    const gpuIds = [...new Set((myApproved ?? []).map((r: any) => r.gpu_id))];
+    const gpuIds = [...new Set((myApproved ?? []).map((r: any) => r.gpu_id))].filter(id => !isPhysicalGpu(id));
     if (gpuIds.length === 0) { setGpuPasswords({}); return; }
 
     const entries = await Promise.all(
@@ -208,12 +210,14 @@ function DashboardSession() {
     if (error || !data?.length) {
       showError("이용 종료 결과를 확인하지 못했어요. " + (error?.message || '종료할 수 있는 내 예약을 찾지 못했어요.'));
     } else {
-      showSuccess("GPU 이용을 종료했어요.");
+      showSuccess(endingPhysical ? "대여를 종료했어요." : "GPU 이용을 종료했어요.");
       setEndTarget(null);
       setSelectedRes(null);
       fetchMyReservations();
     }
   };
+
+  const endingPhysical = isPhysicalGpu(myReservations.find(r => r.id === endTarget)?.gpu_id);
 
   const copyToClipboard = async (text: string) => {
     try { await navigator.clipboard.writeText(text); showSuccess("복사했어요."); }
@@ -246,7 +250,7 @@ function DashboardSession() {
       'BEGIN:VEVENT',
       `DTSTART:${fmtDt(r.start_time)}`,
       `DTEND:${fmtDt(r.end_time)}`,
-      `SUMMARY:GPU ${r.gpu_id} 예약 — CBGPU`,
+      `SUMMARY:${gpuLabel(r.gpu_id)} 예약 — CBGPU`,
       `UID:cbgpu-${r.id}@cbgpu.vercel.app`,
       'END:VEVENT',
     ].join('\r\n')).join('\r\n');
@@ -291,7 +295,7 @@ function DashboardSession() {
         const start = new Date(r.start_time).getTime();
         const diff = start - Date.now();
         if (diff > 0 && diff < 10 * 60 * 1000) {
-          new Notification(`GPU ${r.gpu_id} 예약 시작 10분 전`, {
+          new Notification(`${gpuLabel(r.gpu_id)} 예약 시작 10분 전`, {
             body: `${new Date(r.start_time).toLocaleTimeString('ko-KR')} 시작`,
             icon: '/favicon.ico',
           });
@@ -372,7 +376,7 @@ function DashboardSession() {
                 </Button>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3 px-4 md:px-6 py-3 border-b bg-muted/20"><span className="text-sm font-medium text-muted-foreground">예약할 GPU</span><ResourceSelection label="캘린더에서 예약할 GPU 선택" value={String(selectedGpuId)} onChange={value=>setSelectedGpuId(Number(value))} items={[1,2,3].map(id=>({value:String(id),label:<span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className={cn('size-1.5 rounded-full',GPU_COLORS[id].dot)}/>#{id}</span>}))}/></div>
+              <div className="flex flex-wrap items-center gap-3 px-4 md:px-6 py-3 border-b bg-muted/20"><span className="text-sm font-medium text-muted-foreground">예약할 GPU</span><ResourceSelection label="캘린더에서 예약할 GPU 선택" value={String(selectedGpuId)} onChange={value=>setSelectedGpuId(Number(value))} items={BOOKABLE_GPU_IDS.map(id=>({value:String(id),label:<span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className={cn('size-1.5 rounded-full',GPU_COLORS[id].dot)}/>{isPhysicalGpu(id)?'eGPU ':''}#{id}</span>}))}/></div>
 
               <div className="grid grid-cols-7 border-b">
                 {WEEKDAYS.map(d => (
@@ -448,7 +452,7 @@ function DashboardSession() {
                         return (
                           <div key={res.id} className="relative pl-4 pr-3 py-3 rounded-2xl border border-border/40 bg-card overflow-hidden tilt-3d transition-all">
                             <span className={cn('absolute inset-y-0 left-0 w-1', c.dot)} />
-                            <div className={cn('text-sm font-semibold mb-1.5', c.text)}>GPU #{res.gpu_id}</div>
+                            <div className={cn('text-sm font-semibold mb-1.5', c.text)}>{gpuLabel(res.gpu_id)}</div>
                             <div className="text-sm font-bold space-y-0.5 text-foreground">
                               <p>예약됨</p>
                               <p className="opacity-40 text-sm">
@@ -478,13 +482,15 @@ function DashboardSession() {
             <p className="text-sm text-muted-foreground font-bold">GPU와 이용 시간을 선택해 예약을 신청해 주세요.</p>
           </div>
           <ResourceSelection label="GPU 예약 선택"
-            items={[1,2,3].map(id => ({ value: String(id), label: `GPU #${id}` }))}
+            items={BOOKABLE_GPU_IDS.map(id => ({ value: String(id), label: gpuLabel(id) }))}
             value={String(selectedGpuId)}
             onChange={(v) => setSelectedGpuId(Number(v))}
           />
           <ResourcePanel value={selectedGpuId}>
             {selectedGpuId === 1
               ? <GPUCard key={1} id={1} name="RTX5000" />
+              : isPhysicalGpu(selectedGpuId)
+              ? <GPUCard key={selectedGpuId} id={selectedGpuId} name={EGPU_NAME} />
               : <WeeklyGPUCard key={selectedGpuId} id={selectedGpuId} name="RTX5000" />}
           </ResourcePanel>
         </div>
@@ -573,17 +579,18 @@ function DashboardSession() {
 
               const gpuInfo = gpus.find(g => g.id === res.gpu_id);
               const password = gpuPasswords[res.gpu_id];
+              const physical = isPhysicalGpu(res.gpu_id);
 
               return (
                 <div key={res.id} className="group flex flex-col p-5 md:p-6 border rounded-2xl bg-card shadow-sm hover:shadow-xl hover:border-primary/50 transition-all duration-500">
                   <div className="flex flex-col md:flex-row items-start md:items-center justify-between w-full">
                     <div className="space-y-2 mb-4 md:mb-0 w-full md:w-auto">
                       <div className="flex flex-wrap items-center gap-3">
-                        <span className="text-lg md:text-xl font-bold text-primary">GPU #{res.gpu_id}</span>
+                        <span className="text-lg md:text-xl font-bold text-primary">{gpuLabel(res.gpu_id)}</span>
                         {isPending && <Badge variant="warning">승인 대기</Badge>}
                         {isRejected && <Badge variant="danger">거절됨</Badge>}
                         {isApproved && !isStarted && <Badge variant="default">이용 예정</Badge>}
-                        {isApproved && isStarted && !isEnded && <Badge variant="success">이용 중</Badge>}
+                        {isApproved && isStarted && !isEnded && <Badge variant="success">{physical ? '대여 중' : '이용 중'}</Badge>}
                         {isApproved && isEnded && <Badge variant="muted">종료됨</Badge>}
                       </div>
                       <p className="text-sm md:text-sm text-muted-foreground font-bold bg-muted/50 inline-block px-2 py-1 rounded-md">
@@ -611,13 +618,27 @@ function DashboardSession() {
                         disabled={!canStart}
                         onClick={() => setSelectedRes(selectedRes?.id === res.id ? null : res)}
                       >
-                        {isRejected ? "예약 거절됨" : isApproved && !isStarted ? "이용 시간 전" : isApproved && isEnded ? "이용 종료됨" : isApproved ? (selectedRes?.id === res.id ? "접속 안내 닫기" : "접속 안내 보기") : "승인 대기 중"}
+                        {isRejected ? "예약 거절됨" : isApproved && !isStarted ? "이용 시간 전" : isApproved && isEnded ? "이용 종료됨" : isApproved ? ((physical ? "대여 안내 " : "접속 안내 ") + (selectedRes?.id === res.id ? "닫기" : "보기")) : "승인 대기 중"}
                       </Button>
                     </div>
                   </div>
 
                   {/* Credentials & Guide Panel */}
-                  {selectedRes?.id === res.id && canStart && (
+                  {selectedRes?.id === res.id && canStart && physical && (
+                    <div className="mt-6 space-y-4 rounded-2xl border border-dashed border-primary/20 bg-muted/30 p-6">
+                      <h3 className="font-semibold text-primary">대여 안내</h3>
+                      <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+                        <li>GPU 관리자에게 본체, 전원 케이블, Thunderbolt 케이블을 받아 주세요.</li>
+                        <li>노트북에 NVIDIA 드라이버를 설치한 뒤 Thunderbolt 포트에 연결해 주세요.</li>
+                        <li>케이블을 뽑기 전에 작업을 저장하고 노트북을 종료해 주세요.</li>
+                        <li>{end.toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })}까지 관리자에게 돌려주세요.</li>
+                      </ul>
+                      <Button className="h-11 w-full text-sm font-semibold" variant="outline" onClick={() => setEndTarget(res.id)}>
+                        반납했어요
+                      </Button>
+                    </div>
+                  )}
+                  {selectedRes?.id === res.id && canStart && !physical && (
                     <div className="mt-6 p-6 bg-muted/30 border border-dashed border-primary/20 rounded-2xl animate-in slide-in-from-top-4 duration-500">
                       <div className="space-y-4">
                         <h3 className="flex items-center gap-2 font-semibold text-primary">
@@ -705,10 +726,12 @@ function DashboardSession() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 font-semibold">
               <StopCircle className="size-5 text-destructive" />
-              사용 중단
+              {endingPhysical ? '반납 확인' : '사용 중단'}
             </DialogTitle>
             <DialogDescription className="text-sm font-bold pt-1">
-              GPU 이용을 종료할까요? 컨테이너가 초기화되고 작업 내용이 삭제돼요. 필요한 파일을 먼저 내려받아 주세요.
+              {endingPhysical
+                ? '장비를 관리자에게 돌려주셨나요? 종료하면 다른 사람이 바로 예약할 수 있어요.'
+                : 'GPU 이용을 종료할까요? 컨테이너가 초기화되고 작업 내용이 삭제돼요. 필요한 파일을 먼저 내려받아 주세요.'}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2">

@@ -76,7 +76,7 @@ export const adminKorean:Readonly<Record<string,string>>={
  "Checking…": "확인 중…",
  "Cheongun Hall": "청운관",
  "Chungbuk Science High School ·": "충북과학고등학교 ·",
- "Chungbuk Science High School · GPU #1–4 · All approvals and reservation history": "충북과학고등학교 · GPU 1~4번 · 전체 승인·예약 기록",
+ "Chungbuk Science High School · All GPUs · All approvals and reservation history": "충북과학고등학교 · 전체 GPU · 전체 승인·예약 기록",
  "Clear filters": "필터 초기화",
  "Clicks": "클릭",
  "Close review": "검토 닫기",

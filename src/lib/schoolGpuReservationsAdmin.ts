@@ -1,4 +1,5 @@
 /** School-scoped display helpers; authorization and transitions belong to the server. */
+import {gpuLabel,isPhysicalGpu} from './gpuCatalog.ts';
 export function schoolGpuTime(value:string):string {
  const time=Date.parse(value);
  return Number.isFinite(time)?new Date(time).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'시간 정보 없음';
@@ -32,6 +33,11 @@ export function validateSchoolGpuPage(value:SchoolGpuAdminPage,schoolId:string):
   if(!row||!['legacy','registry'].includes(row.source)||row.source==='legacy'&&schoolId!=='cbsh'||typeof row.id!=='string'||!row.id||typeof row.gpu_id!=='string'||typeof row.gpu_label!=='string'||typeof row.status!=='string'||!(row.purpose===null||typeof row.purpose==='string')||!(row.owner?.full_name===null||typeof row.owner?.full_name==='string')||!(row.owner?.student_number===null||typeof row.owner?.student_number==='string')||typeof row.start_time!=='string'||typeof row.end_time!=='string'||!row.owner||!(typeof row.owner.id==='string'||row.source==='legacy'&&row.owner.id===null)||!Array.isArray(row.allowed_actions)||row.allowed_actions.some(action=>!actions.includes(action)))throw Error('현재 학교와 다른 예약 응답을 표시하지 않았어요. 다시 조회해 주세요.');
  }
  return value;
+}
+/** The database labels every shared booking "GPU #n"; name the hand-over enclosure the way students see it. */
+export function schoolGpuRowLabel(row:Pick<SchoolGpuAdminRow,'source'|'gpu_id'|'gpu_label'>):string {
+ const id=row.gpu_id.replace(/^legacy:/,'');
+ return row.source==='legacy'&&isPhysicalGpu(id)?gpuLabel(id):row.gpu_label;
 }
 export type SchoolGpuSession={user:{id:string};access_token:string}|null;
 /** Single bounded request; owner and mount fences run after every credential await. Never retries writes. */
