@@ -17,6 +17,7 @@ echo '# code'
 while read -r a b; do cmp -s "$here/$a" "$b"; say "same as git: $b" $?; done < <(
   for f in "$here"/bin/*; do echo "bin/${f##*/} /opt/cbgpu/ops/${f##*/}"; done; for f in "$here"/units/*; do echo "units/${f##*/} /etc/systemd/system/${f##*/}"; done
   for f in prometheus rules alertmanager; do echo "etc/$f.yml /etc/cbgpu-ops/$f.yml"; done
+  echo "etc/modprobe.conf /etc/modprobe.d/cbgpu-unused.conf"; echo "etc/sysctl.conf /etc/sysctl.d/90-cbgpu.conf"
   echo "etc/sshd.conf /etc/ssh/sshd_config.d/00-cbgpu-keys-only.conf"
   for s in cbgpu-minecraft cbgpu-minecraft-web cbgpu-isaac-web; do echo "limits/$s.service.conf $H/.config/systemd/user/$s.service.d/cbgpu.conf"; done)
 repo=$(cd "$here/../.." && pwd)  # the running games and spaces against this branch
