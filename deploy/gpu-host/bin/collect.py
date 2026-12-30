@@ -156,8 +156,9 @@ def collect(slow):
             result = job.result(); speed.add('cbgpu_minecraft_tick_measured', result is not None, server=name)
             if not result: continue
             speed.add('cbgpu_minecraft_mspt', result[0], server=name); speed.add('cbgpu_minecraft_mspt_p99', result[1], server=name)
-            # An empty Fabric world pauses on purpose; that is not a slow server.
-            paused = result[2] is not None and result[2] < 1 and players.get(name) == 0
+            # An empty Fabric world pauses on purpose, often for only part of a minute; that is not a slow server.
+            # One that is truly slow still shows it in the time per tick, which has its own limit in the alert.
+            paused = result[2] is not None and result[2] < 19 and players.get(name) == 0 and result[0] < 45
             speed.add('cbgpu_minecraft_paused', paused, server=name)
             if result[2] is not None and not paused: speed.add('cbgpu_minecraft_tps', min(result[2], 20.5), server=name)
         speed_lines = speed.lines
