@@ -1,0 +1,10 @@
+[Unit]
+Description=Weekly search for serious holes that have a fix
+After=docker.service
+[Service]
+Type=oneshot
+ExecStart=/opt/cbgpu/ops/job.sh scan /opt/cbgpu/ops/scan.sh
+Nice=15
+IOSchedulingClass=idle
+CPUWeight=10
+TimeoutStartSec=90min

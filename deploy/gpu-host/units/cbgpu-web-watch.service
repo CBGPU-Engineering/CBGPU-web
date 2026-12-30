@@ -1,0 +1,7 @@
+[Unit]
+Description=Restarts a website that stopped answering
+After=docker.service
+[Service]
+Type=oneshot
+ExecStart=/opt/cbgpu/ops/web-watch.sh
+TimeoutStartSec=2min

@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily copies of the Isaac Sim disks
+After=docker.service
+[Service]
+Type=oneshot
+ExecStart=/opt/cbgpu/ops/job.sh isaac-backup /opt/cbgpu/ops/data.sh save
+Nice=15
+IOSchedulingClass=idle
+CPUWeight=10
+MemoryMax=4G
+TimeoutStartSec=3h

@@ -1,0 +1,8 @@
+[Unit]
+Description=Daily copies of the Isaac Sim disks
+[Timer]
+OnCalendar=*-*-* 18:00:00
+Persistent=yes
+AccuracySec=5s
+[Install]
+WantedBy=timers.target

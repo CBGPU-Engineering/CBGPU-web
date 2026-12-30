@@ -1,0 +1,8 @@
+[Unit]
+Description=Leaves a router that gives no internet for one that does
+[Timer]
+OnCalendar=*-*-* *:*:45
+Persistent=no
+AccuracySec=5s
+[Install]
+WantedBy=timers.target

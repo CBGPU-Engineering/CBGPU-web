@@ -1,0 +1,8 @@
+[Unit]
+Description=Restarts a website that stopped answering
+[Timer]
+OnCalendar=*-*-* *:*:20
+Persistent=no
+AccuracySec=5s
+[Install]
+WantedBy=timers.target

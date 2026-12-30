@@ -1,0 +1,9 @@
+/home/cbgpu/.cbgpu-minecraft/playit/playitd.log /home/cbgpu/.cbgpu-minecraft/host.log {
+  su cbgpu cbgpu
+  size 20M
+  rotate 5
+  compress
+  missingok
+  notifempty
+  copytruncate
+}

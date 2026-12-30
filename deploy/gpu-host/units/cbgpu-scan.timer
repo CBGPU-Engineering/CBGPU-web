@@ -1,0 +1,8 @@
+[Unit]
+Description=Weekly search for serious holes that have a fix
+[Timer]
+OnCalendar=Sat *-*-* 21:00:00
+Persistent=yes
+AccuracySec=5s
+[Install]
+WantedBy=timers.target

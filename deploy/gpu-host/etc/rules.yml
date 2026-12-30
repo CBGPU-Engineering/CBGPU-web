@@ -1,0 +1,123 @@
+groups:
+  - name: slo
+    rules:
+      # Reachable = every target people need answers. 99.5% over 30 days.
+      - {record: 'service:up', expr: 'min by (service) (cbgpu_probe_up)'}
+      - {record: 'service:availability:30d', expr: 'avg_over_time(service:up[30d])'}
+      - {record: 'service:errors:1h', expr: '1 - avg_over_time(service:up[1h])'}
+      - {record: 'service:errors:6h', expr: '1 - avg_over_time(service:up[6h])'}
+      - alert: ErrorBudgetBurn
+        expr: (service:errors:1h > 14.4 * 0.005 and count_over_time(service:up[1h]) > 200 and 1 - avg_over_time(service:up[5m]) > 14.4 * 0.005) or (service:errors:6h > 6 * 0.005 and count_over_time(service:up[6h]) > 1200 and 1 - avg_over_time(service:up[30m]) > 6 * 0.005)
+        for: 2m
+        labels: {severity: warning}
+        annotations: {summary: '{{ $labels.service }} 가용성 목표(99.5%)를 빠르게 소진 중', description: '최근 실패 비율 {{ $value | humanizePercentage }}'}
+  - name: service
+    rules:
+      - alert: ServiceDown
+        expr: cbgpu_probe_up == 0
+        for: 90s
+        labels: {severity: critical}
+        annotations: {summary: '{{ if eq $labels.service "isaac" }}아이작심{{ else }}마인크래프트{{ end }} 접속 불가: {{ $labels.target }}', description: '90초 넘게 응답이 없습니다.'}
+      - alert: UnitDown
+        expr: cbgpu_unit_up == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations: {summary: '프로그램이 멈춤: {{ $labels.unit }}'}
+      - alert: UnitRestarting
+        expr: increase(cbgpu_unit_restarts[15m]) > 2
+        labels: {severity: warning}
+        annotations: {summary: '프로그램이 반복해서 재시작됨: {{ $labels.unit }}'}
+      - alert: IsaacNotReady
+        expr: cbgpu_isaac_ready == 0 or cbgpu_gpu_up == 0
+        for: 2m
+        labels: {severity: critical, service: isaac}
+        annotations: {summary: '아이작심 공간을 열 수 없는 상태', description: '문제: {{ or $labels.part "GPU" }}'}
+      - alert: CollectorStale
+        expr: time() - cbgpu_collect_timestamp_seconds > 180 or absent(cbgpu_collect_timestamp_seconds) or up == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations: {summary: '모니터링 측정이 멈춤'}
+  - name: performance
+    rules:
+      - alert: MinecraftSlow
+        expr: cbgpu_minecraft_tps < 18 or cbgpu_minecraft_mspt > 45
+        for: 3m
+        labels: {severity: warning, service: minecraft}
+        annotations: {summary: '마인크래프트 성능 저하: {{ $labels.server }}', description: '현재 값 {{ $value | printf "%.1f" }} (정상: TPS 20, 틱당 50ms 미만)'}
+      - alert: MinecraftTickUnknown
+        expr: cbgpu_minecraft_tick_measured == 0
+        for: 5m
+        labels: {severity: warning, service: minecraft}
+        annotations: {summary: '마인크래프트 TPS를 측정할 수 없음: {{ $labels.server }}'}
+      - alert: HighLatency
+        expr: avg_over_time(cbgpu_probe_seconds{service="minecraft"}[5m]) > 0.25 or avg_over_time(cbgpu_probe_seconds{service="isaac"}[5m]) > 1.5 or avg_over_time(cbgpu_probe_seconds{target="minecraft-public"}[5m]) > 1.5
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: '응답 지연: {{ $labels.target }}', description: '5분 평균 {{ $value | humanizeDuration }}'}
+      - alert: GpuHot
+        expr: cbgpu_gpu_celsius > 87
+        for: 5m
+        labels: {severity: warning, service: isaac}
+        annotations: {summary: 'GPU 온도 {{ $value }}°C'}
+  - name: resources
+    rules:
+      - alert: DiskLow
+        expr: node_filesystem_avail_bytes{mountpoint="/"} < 90e9
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: '디스크 부족: {{ $value | humanize1024 }}B 남음', description: '약 65GB 아래로 내려가면 새 아이작심 공간이 열리지 않습니다.'}
+      - alert: DiskCritical
+        expr: node_filesystem_avail_bytes{mountpoint="/"} < 70e9 or node_filesystem_files_free{mountpoint="/"} / node_filesystem_files{mountpoint="/"} < 0.05
+        for: 1m
+        labels: {severity: critical}
+        annotations: {summary: '디스크 매우 부족'}
+      - alert: DiskFillingUp
+        expr: predict_linear(node_filesystem_avail_bytes{mountpoint="/"}[12h], 3 * 86400) < 0 and node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes < 0.5
+        for: 1h
+        labels: {severity: warning}
+        annotations: {summary: '지금 속도면 3일 안에 디스크가 가득 참'}
+      - alert: MemoryLow
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
+        for: 3m
+        labels: {severity: critical}
+        annotations: {summary: '메모리 부족: {{ $value | humanizePercentage }} 남음'}
+      - alert: GroupMemoryHigh
+        expr: cbgpu_group_memory_bytes / cbgpu_group_memory_limit_bytes > 0.9
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: '메모리 제한에 가까움: {{ $labels.group }}', description: '제한의 {{ $value | humanizePercentage }} 사용'}
+      - alert: OutOfMemoryKill
+        expr: increase(cbgpu_group_oom_kills[10m]) > 0 or increase(node_vmstat_oom_kill[10m]) > 0
+        labels: {severity: critical}
+        annotations: {summary: '메모리 부족으로 프로그램이 강제 종료됨'}
+      - alert: DiskUnhealthy
+        expr: cbgpu_disk_healthy == 0
+        labels: {severity: critical}
+        annotations: {summary: 'SSD 상태 이상'}
+  - name: data
+    rules:
+      - alert: WorldBackupStale  # the host saves a world every 6 hours while people play
+        expr: time() - cbgpu_local_backup_timestamp_seconds > 13 * 3600 and on (server) max_over_time(cbgpu_minecraft_players[6h] offset 7h) > 0
+        for: 10m
+        labels: {severity: critical, service: minecraft}
+        annotations: {summary: '월드 백업이 13시간 넘게 만들어지지 않음: {{ $labels.server }}'}
+      - alert: JobFailed
+        expr: cbgpu_job_ok == 0
+        labels: {severity: warning}
+        annotations: {summary: '{{ if eq $labels.job_name "isaac-backup" }}아이작심 파일 백업 실패{{ else if eq $labels.job_name "restore-test" }}백업 복원 시험 실패{{ else if eq $labels.job_name "isaac-check" }}아이작심 자동 시험 실패: 공간을 열거나 학습할 수 없음{{ else }}취약점 검사 실패{{ end }}'}
+      - alert: JobStale  # daily jobs 3 days (a long booking may postpone the trial), weekly ones 16
+        expr: time() - cbgpu_job_success_timestamp_seconds{job_name="isaac-backup"} > 3 * 86400 or time() - cbgpu_job_success_timestamp_seconds{job_name=~"restore-test|scan"} > 16 * 86400
+        labels: {severity: warning}
+        annotations: {summary: '오래 실행되지 않은 작업: {{ $labels.job_name }}'}
+      - alert: WebRestarted
+        expr: cbgpu_web_auto_restarts > 0
+        labels: {severity: warning}
+        annotations: {summary: '응답이 없어 자동으로 재시작함: {{ $labels.unit }}', description: '최근 6시간 {{ $value }}회. 3회가 되면 더 재시작하지 않습니다.'}
+      - alert: RouterSwitched
+        expr: cbgpu_net_switches > 0
+        labels: {severity: warning}
+        annotations: {summary: '인터넷이 안 되는 공유기에서 자동으로 벗어남', description: '최근 6시간 {{ $value }}회. 같은 선에 주소를 나눠 주는 공유기가 둘 이상 있습니다.'}
+      - alert: FixAvailable
+        expr: cbgpu_vulnerabilities_fixable > 0
+        labels: {severity: warning}
+        annotations: {summary: '수정본이 나온 높음 이상 취약점: {{ $labels.where }} {{ $value }}개 패키지', description: '목록: /var/lib/cbgpu-ops/vulnerabilities.txt'}

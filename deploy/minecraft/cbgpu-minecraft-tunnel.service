@@ -1,0 +1,8 @@
+[Unit]
+Description=Cloudflare tunnel for minecraft.cbgpu.com
+[Service]
+ExecStart=/usr/local/bin/cloudflared --no-autoupdate --config %h/.cloudflared/cbgpu-minecraft.yml tunnel run
+Restart=always
+RestartSec=5
+[Install]
+WantedBy=default.target

@@ -4,7 +4,7 @@ export type LocalStore = Pick<Storage,'getItem'|'setItem'|'removeItem'>;
 export type SharedSessionReply = {value:string|null;state:'active'|'empty'|'signed-out'};
 export type SharedSessionIntent = 'login'|'sync'|'adopt';
 export type SharedSessionTransport = (method:'GET'|'POST',value?:string|null,intent?:SharedSessionIntent)=>Promise<SharedSessionReply>;
-const TRUSTED = new Set(['cbgpu.com','www.cbgpu.com','app.cbgpu.com','student.cbgpu.com','researcher.cbgpu.com','developer.cbgpu.com','docs.cbgpu.com','arxiv.cbgpu.com','manufacturing.cbgpu.com','print.cbgpu.com','laser.cbgpu.com','ai.cbgpu.com','minecraft.cbgpu.com','localhost','127.0.0.1']);
+const TRUSTED = new Set(['cbgpu.com','www.cbgpu.com','app.cbgpu.com','student.cbgpu.com','researcher.cbgpu.com','developer.cbgpu.com','docs.cbgpu.com','arxiv.cbgpu.com','manufacturing.cbgpu.com','print.cbgpu.com','laser.cbgpu.com','isaac.cbgpu.com','minecraft.cbgpu.com','localhost','127.0.0.1']);
 // The GPU computer's subdomains share the login too. Only under .cbgpu.com, where the cookie lives.
 for (const url of [process.env.NEXT_PUBLIC_CBGPU_BUILDER_URL, process.env.NEXT_PUBLIC_CBGPU_MINECRAFT_URL]) {
   if (url && URL.canParse(url) && new URL(url).hostname.endsWith('.cbgpu.com')) TRUSTED.add(new URL(url).hostname);

@@ -1,0 +1,11 @@
+[Unit]
+Description=Opens the newest backups to prove they work
+After=docker.service
+[Service]
+Type=oneshot
+ExecStart=/opt/cbgpu/ops/job.sh restore-test /opt/cbgpu/ops/data.sh test
+Nice=15
+IOSchedulingClass=idle
+CPUWeight=10
+MemoryMax=4G
+TimeoutStartSec=2h

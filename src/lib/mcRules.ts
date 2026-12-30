@@ -3,18 +3,18 @@
 export const MEMORY_GB = 4;
 export const MAX_PLAYERS = 30;
 
-/** The three servers, always on. Each has its own port and, in the same order, its own outside address. */
+/** The servers, always on. Each has its own port and, in the same order, its own outside address. */
 export const SERVERS = [
-  { id: 'java', name: '자바 서버', kind: 'paper', port: 25565, label: 'Java · Paper', text: 'PC용 26.3' },
-  { id: 'mod', name: '모드 서버', kind: 'fabric', port: 25566, label: 'Java · Fabric', text: 'PC용 26.3. 성능 모드(Lithium)와 Fabric API가 들어 있어요.' },
-  { id: 'vanilla', name: '바닐라 서버', kind: 'vanilla', port: 25567, label: 'Java · 바닐라', text: 'PC용 최신 버전. 모장이 만든 그대로예요.' },
+  { id: 'java', name: '자바 서버', kind: 'paper', port: 25565, label: 'Java · Paper', text: 'PC용 26.4.1' },
+  { id: 'mod', name: '모드 서버', kind: 'fabric', port: 25566, label: 'Java · Fabric', text: 'PC용 26.4.1. 성능 모드(Lithium)와 Fabric API가 들어 있어요.' },
 ] as const;
 
 export type FixedServer = typeof SERVERS[number];
 
-/** No allow list: anyone who has the address can join, but only with a real account (online-mode). */
+/** No allow list: anyone who has the address can join, but only with a real account (online-mode).
+ * The relay on this computer is the only way in: nothing listens to the local network. */
 export function serverProperties(name: string, port: number): string {
-  return [`server-port=${port}`, `motd=${name}`, `max-players=${MAX_PLAYERS}`, 'online-mode=true', 'white-list=false', 'enforce-whitelist=false', 'enable-rcon=false', 'enable-query=false', 'view-distance=8', 'simulation-distance=6', 'spawn-protection=0'].join('\n') + '\n';
+  return [`server-port=${port}`, 'server-ip=127.0.0.1', `motd=${name}`, `max-players=${MAX_PLAYERS}`, 'difficulty=normal', 'online-mode=true', 'white-list=false', 'enforce-whitelist=false', 'enable-rcon=false', 'enable-query=false', 'view-distance=8', 'simulation-distance=6', 'spawn-protection=0'].join('\n') + '\n';
 }
 
 /** Player count after one log line. */

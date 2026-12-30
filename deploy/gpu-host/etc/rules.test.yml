@@ -1,0 +1,53 @@
+# promtool test rules etc/rules.test.yml
+rule_files: [rules.yml]
+evaluation_interval: 15s
+tests:
+  - interval: 15s
+    input_series:
+      - {series: 'cbgpu_probe_up{service="isaac",target="isaac-web"}', values: '1x20 0x40'}
+      - {series: 'cbgpu_minecraft_tps{server="mod"}', values: '20x20 12x40'}
+      - {series: 'cbgpu_minecraft_tps{server="java"}', values: '20x60'}
+      - {series: 'node_filesystem_avail_bytes{mountpoint="/"}', values: '80e9x60'}
+      - {series: 'node_memory_MemAvailable_bytes', values: '30x60'}
+      - {series: 'node_memory_MemTotal_bytes', values: '1000x60'}
+    alert_rule_test:
+      - {eval_time: 5m, alertname: ServiceDown, exp_alerts: []}
+      - eval_time: 8m
+        alertname: ServiceDown
+        exp_alerts: [{exp_labels: {severity: critical, service: isaac, target: isaac-web}, exp_annotations: {summary: '아이작심 접속 불가: isaac-web', description: '90초 넘게 응답이 없습니다.'}}]
+      - eval_time: 10m
+        alertname: MinecraftSlow
+        exp_alerts: [{exp_labels: {severity: warning, service: minecraft, server: mod}, exp_annotations: {summary: '마인크래프트 성능 저하: mod', description: '현재 값 12.0 (정상: TPS 20, 틱당 50ms 미만)'}}]
+      - eval_time: 10m
+        alertname: MemoryLow
+        exp_alerts: [{exp_labels: {severity: critical}, exp_annotations: {summary: '메모리 부족: 3% 남음'}}]
+      - eval_time: 10m
+        alertname: DiskLow
+        exp_alerts: [{exp_labels: {severity: warning, mountpoint: /}, exp_annotations: {summary: '디스크 부족: 74.51GiB 남음', description: '약 65GB 아래로 내려가면 새 아이작심 공간이 열리지 않습니다.'}}]
+  - interval: 15s  # a short blip soon after installation is no emergency, a long outage later is
+    input_series: [{series: 'cbgpu_probe_up{service="isaac",target="isaac-web"}', values: '1x20 0x1 1x300 0x60'}]
+    alert_rule_test:
+      - {eval_time: 10m, alertname: ErrorBudgetBurn, exp_alerts: []}
+      - eval_time: 93m
+        alertname: ErrorBudgetBurn
+        exp_alerts: [{exp_labels: {severity: warning, service: isaac}, exp_annotations: {summary: 'isaac 가용성 목표(99.5%)를 빠르게 소진 중', description: '최근 실패 비율 20.33%'}}]
+  - interval: 15s
+    input_series:
+      - {series: 'cbgpu_job_ok{job_name="isaac-check"}', values: '1x8 0x20'}
+      - {series: 'cbgpu_job_ok{job_name="scan"}', values: '1x40'}
+      - {series: 'cbgpu_vulnerabilities_fixable{where="host"}', values: '0x40'}
+      - {series: 'cbgpu_web_auto_restarts{unit="cbgpu-isaac-web"}', values: '0x8 1x20'}
+      - {series: 'cbgpu_net_switches', values: '0x8 1x20'}
+    alert_rule_test:
+      - {eval_time: 1m, alertname: JobFailed, exp_alerts: []}
+      - {eval_time: 5m, alertname: FixAvailable, exp_alerts: []}
+      - {eval_time: 1m, alertname: RouterSwitched, exp_alerts: []}
+      - eval_time: 5m
+        alertname: RouterSwitched
+        exp_alerts: [{exp_labels: {severity: warning}, exp_annotations: {summary: '인터넷이 안 되는 공유기에서 자동으로 벗어남', description: '최근 6시간 1회. 같은 선에 주소를 나눠 주는 공유기가 둘 이상 있습니다.'}}]
+      - eval_time: 5m
+        alertname: JobFailed
+        exp_alerts: [{exp_labels: {severity: warning, job_name: isaac-check}, exp_annotations: {summary: '아이작심 자동 시험 실패: 공간을 열거나 학습할 수 없음'}}]
+      - eval_time: 5m
+        alertname: WebRestarted
+        exp_alerts: [{exp_labels: {severity: warning, unit: cbgpu-isaac-web}, exp_annotations: {summary: '응답이 없어 자동으로 재시작함: cbgpu-isaac-web', description: '최근 6시간 1회. 3회가 되면 더 재시작하지 않습니다.'}}]

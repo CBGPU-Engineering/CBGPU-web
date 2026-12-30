@@ -1,0 +1,19 @@
+# Linux: keeps scripts/minecraft-host.mts running, also when nobody is signed in.
+#   cp deploy/minecraft/cbgpu-minecraft.service ~/.config/systemd/user/
+#   sudo loginctl enable-linger "$USER"
+#   systemctl --user enable --now cbgpu-minecraft
+# Change the paths if the repository or Node.js is somewhere else.
+[Unit]
+Description=CBGPU Minecraft servers
+
+[Service]
+WorkingDirectory=%h/CBGPU-web
+ExecStart=%h/.local/bin/node scripts/minecraft-host.mts
+Restart=always
+RestartSec=15
+# Only the host gets the signal: it tells the games to save their worlds, then exits.
+KillMode=mixed
+TimeoutStopSec=90
+
+[Install]
+WantedBy=default.target

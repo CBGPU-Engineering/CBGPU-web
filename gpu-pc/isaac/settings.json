@@ -1,0 +1,9 @@
+{
+  "workbench.colorTheme": "Dark 2026",
+  "python.defaultInterpreterPath": "/opt/isaaclab-venv/bin/python",
+  "python.terminal.activateEnvironment": false,
+  "workbench.startupEditor": "none",
+  "workbench.secondarySideBar.defaultVisibility": "hidden",
+  "chat.disableAIFeatures": true,
+  "security.workspace.trust.enabled": false
+}
