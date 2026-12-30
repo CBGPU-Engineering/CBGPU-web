@@ -49,7 +49,7 @@ export default function MinecraftServers() {
         <BlockMark />
         <div>
           <h1 className="text-2xl font-black">마인크래프트 서버</h1>
-          <p className="text-sm text-muted-foreground">학교 서버 3개가 항상 켜져 있어요. 마인크래프트 Java에서 아래 주소로 바로 들어오면 돼요. 서버당 {MAX_PLAYERS}명까지예요.</p>
+          <p className="text-sm text-muted-foreground">학교 서버 {SERVERS.length}개가 항상 켜져 있어요. 마인크래프트 Java에서 아래 주소로 바로 들어오면 돼요. 서버당 {MAX_PLAYERS}명까지예요.</p>
           <p className="text-xs text-muted-foreground">접속하면 <a className="underline" href="https://www.minecraft.net/eula" target="_blank" rel="noopener noreferrer">마인크래프트 이용 약관(EULA)</a>이 적용돼요.</p>
         </div>
       </header>

@@ -1,0 +1,11 @@
+[Unit]
+Description=minecraft.cbgpu.com web page
+[Service]
+WorkingDirectory=%h/CBGPU-web
+EnvironmentFile=%h/.cbgpu-minecraft/web.env
+Environment=NODE_ENV=production
+ExecStart=%h/.local/bin/node scripts/serve.mts
+Restart=always
+RestartSec=5
+[Install]
+WantedBy=default.target
