@@ -25,6 +25,11 @@ COPY --chmod=0755 start.sh /opt/cbgpu/start.sh
 ENV HOME=/home/work HUB__CACHE__PATH=/home/work/.isaac/hub LANG=C.UTF-8 PIP_TARGET=/home/work/.packages PYTHONPATH=/home/work/.packages PIP_DISABLE_PIP_VERSION_CHECK=1
 # Security fixes newer than NVIDIA's image. Raise the date to fetch them again.
 RUN echo 2026-12-30 && apt-get update -q && apt-get install -y -q --only-upgrade dbus dbus-bin dbus-daemon dbus-session-bus-common dbus-system-bus-common dbus-x11 libdbus-1-3 login.defs passwd linux-libc-dev && rm -rf /var/lib/apt/lists/*
+# The same for libraries that NVIDIA's image and code-server carry: pinned versions.
+RUN PIP_TARGET= PYTHONPATH= /opt/isaaclab-venv/bin/python -m pip install -q --no-cache-dir transformers==5.25.0 huggingface-hub==2.8.0 kernels==0.19.3 \
+ && d=/isaac-sim/extscache/omni.wrapp.package_explorer-2.4.5/pip_prebundle_package_explorer && rm -rf $d/semver $d/semver-3.0.4.dist-info \
+ && /opt/isaaclab-venv/bin/python -m pip install -q --no-cache-dir --no-deps --target $d semver==3.2.1 && rm -rf $d/bin \
+ && cd /tmp && curl -fsSLo tar.tgz https://registry.npmjs.org/tar/-/tar-8.2.3.tgz && echo "$(echo we+Kl9CewW7UKfWyucbG0RaTM19pAroyV7nb1+/nW39rv04rj3Re08IAdsSACxGDbQLWbwTDuToWT0nWVJHBeQ== | base64 -d | od -An -vtx1 | tr -d ' \n')  tar.tgz" | sha512sum -c --quiet && t=/usr/lib/code-server/lib/vscode/node_modules/tar && rm -rf $t && mkdir $t && tar -xzf tar.tgz -C $t --strip-components=1 --no-same-owner && rm tar.tgz
 USER 2100:2100
 WORKDIR /home/work
 ENTRYPOINT ["/usr/bin/tini", "-g", "--", "/opt/cbgpu/start.sh"]

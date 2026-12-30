@@ -31,7 +31,7 @@ echo '# exposure'; open=$(ss -tlnH | awk '{print $4}' | grep -vE '^(127\.|\[::1\
 [ "$(sshd -T -C user=cbgpu,host=x,addr=10.0.0.1 | grep -c '^passwordauthentication no')" = 1 ]; say 'SSH takes keys only' $?
 loose=$(find $H/.cbgpu-* $H/.cloudflared /etc/cbgpu-ops -maxdepth 2 -type f \( -name '*.env' -o -name '*.key' -o -name '*token' -o -name '*.pem' -o -name '*.toml' -o -path '*cloudflared*.json' \) -perm /077); [ -z "$loose" ]; say "secret files are private $loose" $?
 for u in cbgpu-minecraft-web cbgpu-isaac-web; do grep -q '^NoNewPrivs:.*1' /proc/"$(systemctl --machine=cbgpu@.host --user show -p MainPID --value $u)"/status; say "$u cannot become root" $?; done
-[ "$(grep -c '^NoNewPrivs:.*1' /proc/"$(pgrep -f jars/paper.jar)"/status)" = 1 ]; say 'the games cannot become root' $?
+[ "$(grep -c '^NoNewPrivs:.*1' /proc/"$(pgrep -u cbgpu -f '^/home/cbgpu/.cbgpu-minecraft/java/.*jars/paper.jar')"/status)" = 1 ]; say 'the games cannot become root' $?
 echo '# limits'; g=/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/cbgpu-minecraft.service
 [ "$(cat $g/memory.max)" = 15032385536 ] && [ "$(cat $g/cpu.weight)" = 800 ] && [ "$(cat $g/memory.low)" = 10737418240 ]; say 'Minecraft: 14 GB at most, 10 GB protected, CPU first' $?
 grep -q -- '--memory 36g --memory-swap 36g --cpus 18' /opt/cbgpu/isaac/session.sh; say 'Isaac Sim: 36 GB and 18 threads at most' $?
