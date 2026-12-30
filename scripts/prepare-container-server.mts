@@ -4,7 +4,7 @@ import {resolve,dirname,join} from 'node:path';
 import {build} from 'esbuild';
 const destination=resolve('.next/standalone');
 if(!(await lstat(join(destination,'server.js'))).isFile())throw Error('Build the standalone Next release first');
-for(const relative of ['scripts/serve.mts','src/lib/notebookUpgrade.ts','src/lib/notebookEdge.ts','src/lib/internalServiceUrl.ts','src/lib/requestSecurity.ts']){
+for(const relative of ['scripts/serve.mts','scripts/renderPool.mts','src/lib/notebookUpgrade.ts','src/lib/notebookEdge.ts','src/lib/internalServiceUrl.ts','src/lib/requestSecurity.ts']){
  const source=resolve(relative);if(!(await lstat(source)).isFile())throw Error('Container server sources must be regular files');
  const target=join(destination,relative);await mkdir(dirname(target),{recursive:true});await copyFile(source,target);
 }
