@@ -12,8 +12,7 @@ curl -sf http://127.0.0.1:9090/consoles/cbgpu.html | grep -q CBGPU; say 'dashboa
 echo '# alerts'; promtool test rules "$here/etc/rules.test.yml" >/dev/null 2>&1; say 'alert rules pass their tests' $?
 [ "$(curl -s http://127.0.0.1:9090/api/v1/alertmanagers | jq '.data.activeAlertmanagers|length')" = 1 ]; say 'alerts are routed' $?
 journalctl -u cbgpu-alert-discord --no-pager -o cat | grep -q '^delivered'; say 'an alert has reached Discord' $?
-echo '# backup'; [ -f /etc/cbgpu-ops/backup.env ]; say 'another computer is configured' $?
-yes 'copied within 13 hours' 'time() - cbgpu_offsite_success_timestamp_seconds < bool 46800'; yes 'restore tested within 8 days' 'time() - cbgpu_restore_success_timestamp_seconds < bool 691200'
+echo '# world backups on this computer'; yes 'none is overdue' 'count(ALERTS{alertname="WorldBackupStale"}) or vector(0)' 0
 echo '# code'
 while read -r a b; do cmp -s "$here/$a" "$b"; say "same as git: $b" $?; done < <(
   for f in "$here"/bin/*; do echo "bin/${f##*/} /opt/cbgpu/ops/${f##*/}"; done; for f in "$here"/units/*; do echo "units/${f##*/} /etc/systemd/system/${f##*/}"; done
@@ -30,6 +29,7 @@ cmp -s "$repo/deploy/isaac/cbgpu-isaac-web.service" $H/.config/systemd/user/cbgp
 echo '# exposure'; open=$(ss -tlnH | awk '{print $4}' | grep -vE '^(127\.|\[::1\]|.*:22$)' | sort -u | tr '\n' ' '); [ -z "$open" ]; say "listening beyond this computer: ${open:-none}" $?
 [ "$(sshd -T -C user=cbgpu,host=x,addr=10.0.0.1 | grep -c '^passwordauthentication no')" = 1 ]; say 'SSH takes keys only' $?
 loose=$(find $H/.cbgpu-* $H/.cloudflared /etc/cbgpu-ops -maxdepth 2 -type f \( -name '*.env' -o -name '*.key' -o -name '*token' -o -name '*.pem' -o -name '*.toml' -o -path '*cloudflared*.json' \) -perm /077); [ -z "$loose" ]; say "secret files are private $loose" $?
+for u in cbgpu-minecraft-web cbgpu-isaac-web; do grep -q '^NoNewPrivs:.*1' /proc/"$(systemctl --machine=cbgpu@.host --user show -p MainPID --value $u)"/status; say "$u cannot become root" $?; done
 [ "$(grep -c '^NoNewPrivs:.*1' /proc/"$(pgrep -f jars/paper.jar)"/status)" = 1 ]; say 'the games cannot become root' $?
 echo '# limits'; g=/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/cbgpu-minecraft.service
 [ "$(cat $g/memory.max)" = 15032385536 ] && [ "$(cat $g/cpu.weight)" = 800 ] && [ "$(cat $g/memory.low)" = 10737418240 ]; say 'Minecraft: 14 GB at most, 10 GB protected, CPU first' $?

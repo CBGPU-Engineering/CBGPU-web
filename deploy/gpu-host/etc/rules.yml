@@ -96,17 +96,8 @@ groups:
         annotations: {summary: 'SSD 상태 이상'}
   - name: data
     rules:
-      - alert: OffsiteBackupStale
-        expr: cbgpu_offsite_configured == 1 and (time() - cbgpu_offsite_success_timestamp_seconds > 13 * 3600 or absent(cbgpu_offsite_success_timestamp_seconds))
+      - alert: WorldBackupStale  # the host saves a world every 6 hours while people play
+        expr: time() - cbgpu_local_backup_timestamp_seconds > 13 * 3600 and on (server) max_over_time(cbgpu_minecraft_players[6h] offset 7h) > 0
         for: 10m
-        labels: {severity: critical}
-        annotations: {summary: '다른 장비로의 백업이 13시간 넘게 성공하지 않음'}
-      - alert: BackupJobFailed
-        expr: cbgpu_job_failed == 1
-        for: 1m
-        labels: {severity: critical}
-        annotations: {summary: '백업 작업 실패: {{ $labels.job_name }}'}
-      - alert: RestoreTestStale
-        expr: cbgpu_offsite_configured == 1 and time() - cbgpu_restore_success_timestamp_seconds > 8 * 86400
-        labels: {severity: warning}
-        annotations: {summary: '복원 시험이 8일 넘게 성공하지 않음'}
+        labels: {severity: critical, service: minecraft}
+        annotations: {summary: '월드 백업이 13시간 넘게 만들어지지 않음: {{ $labels.server }}'}

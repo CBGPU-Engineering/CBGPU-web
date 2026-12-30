@@ -9,7 +9,6 @@ import concurrent.futures, ctypes, http.client, json, os, re, socket, ssl, struc
 HOME = os.environ.get('CBGPU_HOME', '/home/cbgpu')
 MC = HOME + '/.cbgpu-minecraft'
 OUT = os.environ.get('CBGPU_TEXTFILE', '/var/lib/prometheus/node-exporter')
-STATE = '/var/lib/cbgpu-ops'
 SERVERS = {'java': (25565, 'paper.jar'), 'mod': (25566, 'fabric.jar')}
 WEB = [  # name, service, url, statuses that prove the right program answered
     ('minecraft-web', 'minecraft', 'http://127.0.0.1:3000/', {200, 307}, None),
@@ -163,7 +162,7 @@ def collect(slow):
             if result[2] is not None and not paused: speed.add('cbgpu_minecraft_tps', min(result[2], 20.5), server=name)
         speed_lines = speed.lines
     page.lines += speed_lines
-    attempt(isaac, page); attempt(units, page); attempt(jobs, page); attempt(gpu, page); attempt(disk, page); attempt(limits, page); attempt(backups, page)
+    attempt(isaac, page); attempt(units, page); attempt(gpu, page); attempt(disk, page); attempt(limits, page); attempt(backups, page)
     page.add('cbgpu_collect_timestamp_seconds', time.time())
     temporary = f'{OUT}/cbgpu.prom.new'
     with open(temporary, 'w') as f: f.write('\n'.join(page.lines) + '\n')
@@ -202,11 +201,6 @@ def units(page):
             page.add('cbgpu_unit_up', d['ActiveState'] == 'active', unit=unit); page.add('cbgpu_unit_restarts', int(d.get('NRestarts') or 0), unit=unit)
     show(SYSTEM_UNITS)
     show(USER_UNITS, '--machine=cbgpu@.host', '--user')
-
-
-def jobs(page):
-    for name in ('cbgpu-backup', 'cbgpu-restore-test'):
-        page.add('cbgpu_job_failed', run('systemctl', 'is-failed', '-q', name).returncode == 0, job_name=name)
 
 
 def gpu(page):
@@ -249,10 +243,6 @@ def backups(page):
     for name in SERVERS:
         times = [e.stat().st_mtime for e in os.scandir(f'{MC}/backups/{name}') if e.name.endswith('.tar.gz')]
         if times: page.add('cbgpu_local_backup_timestamp_seconds', max(times), server=name)
-    page.add('cbgpu_offsite_configured', os.path.exists('/etc/cbgpu-ops/backup.env'))
-    for name in ('offsite', 'restore'):
-        try: page.add(f'cbgpu_{name}_success_timestamp_seconds', float(open(f'{STATE}/{name}.ok').read()))
-        except OSError: pass
 
 
 if __name__ == '__main__':

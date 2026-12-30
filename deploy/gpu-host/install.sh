@@ -1,5 +1,5 @@
 #!/bin/bash
-# Monitoring, alerts, backups and resource limits of the GPU computer. Run again after any change here:  sudo deploy/gpu-host/install.sh
+# Monitoring, alerts and resource limits of the GPU computer. Run again after any change here:  sudo deploy/gpu-host/install.sh
 # Never restarts the games or Isaac Sim, opens no outside port. Replaced files are kept in /var/backups/cbgpu-ops.
 set -euo pipefail
 user=cbgpu; home=$(getent passwd $user | cut -d: -f6); uid=$(id -u $user); here=$(cd "$(dirname "$0")" && pwd)
@@ -11,13 +11,13 @@ put() { # source, destination, mode, owner
 }
 args() { local t; t=$(mktemp); printf 'ARGS="%s"\n' "$2" > "$t"; put "$t" "/etc/default/$1"; rm "$t"; }
 
-missing=(); for p in prometheus prometheus-alertmanager prometheus-node-exporter smartmontools restic jq; do dpkg -s $p >/dev/null 2>&1 || missing+=($p); done
+missing=(); for p in prometheus prometheus-alertmanager prometheus-node-exporter smartmontools jq; do dpkg -s $p >/dev/null 2>&1 || missing+=($p); done
 if [ ${#missing[@]} -gt 0 ]; then
   for s in prometheus prometheus-alertmanager prometheus-node-exporter smartmontools; do systemctl mask $s.service 2>/dev/null; done  # their defaults listen everywhere
   NEEDRESTART_SUSPEND=1 DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${missing[@]}"
 fi
 
-install -d -m 0755 /etc/cbgpu-ops /etc/cbgpu-ops/consoles /opt/cbgpu/ops; install -d -m 0700 /var/lib/cbgpu-ops
+install -d -m 0755 /etc/cbgpu-ops /etc/cbgpu-ops/consoles /opt/cbgpu/ops
 for f in "$here"/bin/*; do put "$f" "/opt/cbgpu/ops/$(basename "$f")" 0755; done
 for f in prometheus.yml rules.yml alertmanager.yml; do put "$here/etc/$f" /etc/cbgpu-ops/$f; done
 put "$here/consoles/cbgpu.html" /etc/cbgpu-ops/consoles/cbgpu.html
@@ -40,7 +40,7 @@ promtool check config /etc/cbgpu-ops/prometheus.yml >/dev/null; amtool check-con
 systemctl unmask prometheus.service prometheus-alertmanager.service prometheus-node-exporter.service
 systemctl daemon-reload; systemctl --machine=$user@.host --user daemon-reload  # limits take effect without a restart
 own=(prometheus-node-exporter prometheus-alertmanager prometheus cbgpu-collect cbgpu-alert-discord)
-systemctl enable "${own[@]}" cbgpu-backup.timer cbgpu-restore-test.timer
+systemctl enable "${own[@]}"
 if [ -n "$changed" ]; then systemctl restart "${own[@]}"; fi
-systemctl start "${own[@]}" cbgpu-backup.timer cbgpu-restore-test.timer
+systemctl start "${own[@]}"
 echo "changed:${changed:- nothing}"
