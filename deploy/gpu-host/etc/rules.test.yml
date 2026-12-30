@@ -24,3 +24,10 @@ tests:
       - eval_time: 10m
         alertname: DiskLow
         exp_alerts: [{exp_labels: {severity: warning, mountpoint: /}, exp_annotations: {summary: '디스크 부족: 74.51GiB 남음', description: '약 65GB 아래로 내려가면 새 아이작심 공간이 열리지 않습니다.'}}]
+  - interval: 15s  # a short blip soon after installation is no emergency, a long outage later is
+    input_series: [{series: 'cbgpu_probe_up{service="isaac",target="isaac-web"}', values: '1x20 0x1 1x300 0x60'}]
+    alert_rule_test:
+      - {eval_time: 10m, alertname: ErrorBudgetBurn, exp_alerts: []}
+      - eval_time: 93m
+        alertname: ErrorBudgetBurn
+        exp_alerts: [{exp_labels: {severity: warning, service: isaac}, exp_annotations: {summary: 'isaac 가용성 목표(99.5%)를 빠르게 소진 중', description: '최근 실패 비율 20.33%'}}]

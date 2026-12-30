@@ -41,6 +41,12 @@ systemctl unmask prometheus.service prometheus-alertmanager.service prometheus-n
 systemctl daemon-reload; systemctl --machine=$user@.host --user daemon-reload  # limits take effect without a restart
 own=(prometheus-node-exporter prometheus-alertmanager prometheus cbgpu-collect cbgpu-alert-discord)
 systemctl enable "${own[@]}"
-if [ -n "$changed" ]; then systemctl restart "${own[@]}"; fi
+# Only what changed: a restarted Alertmanager forgets which alerts still need their "resolved" message.
+again() { local s=$1 f; shift; for f in "$@"; do if [[ $changed == *"$f"* ]]; then systemctl restart "$s"; return; fi; done; }
+again prometheus-node-exporter default/prometheus-node-exporter prometheus-node-exporter.service.d
+again prometheus-alertmanager default/prometheus-alertmanager prometheus-alertmanager.service.d alertmanager.yml
+again prometheus "default/prometheus " system/prometheus.service.d prometheus.yml rules.yml
+again cbgpu-collect collect.py cbgpu-collect.service
+again cbgpu-alert-discord alert-discord.py cbgpu-alert-discord.service
 systemctl start "${own[@]}"
 echo "changed:${changed:- nothing}"

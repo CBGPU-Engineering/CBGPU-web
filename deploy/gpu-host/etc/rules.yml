@@ -7,7 +7,7 @@ groups:
       - {record: 'service:errors:1h', expr: '1 - avg_over_time(service:up[1h])'}
       - {record: 'service:errors:6h', expr: '1 - avg_over_time(service:up[6h])'}
       - alert: ErrorBudgetBurn
-        expr: (service:errors:1h > 14.4 * 0.005 and 1 - avg_over_time(service:up[5m]) > 14.4 * 0.005) or (service:errors:6h > 6 * 0.005 and 1 - avg_over_time(service:up[30m]) > 6 * 0.005)
+        expr: (service:errors:1h > 14.4 * 0.005 and count_over_time(service:up[1h]) > 200 and 1 - avg_over_time(service:up[5m]) > 14.4 * 0.005) or (service:errors:6h > 6 * 0.005 and count_over_time(service:up[6h]) > 1200 and 1 - avg_over_time(service:up[30m]) > 6 * 0.005)
         for: 2m
         labels: {severity: warning}
         annotations: {summary: '{{ $labels.service }} 가용성 목표(99.5%)를 빠르게 소진 중', description: '최근 실패 비율 {{ $value | humanizePercentage }}'}
