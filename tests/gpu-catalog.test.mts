@@ -7,7 +7,7 @@ test('the eGPU is bookable but never treated as a remote GPU',()=>{
  assert.equal(EGPU_ID,6);
  assert.ok(BOOKABLE_GPU_IDS.includes(EGPU_ID));
  assert.ok(!REMOTE_GPU_IDS.includes(EGPU_ID));
- assert.deepEqual(REMOTE_GPU_IDS.map(isPhysicalGpu),[false,false,false]);
+ assert.deepEqual(REMOTE_GPU_IDS.map(isPhysicalGpu),[false,false,false,false]);
 });
 test('labels distinguish the eGPU in student and school administration lists',()=>{
  assert.equal(gpuLabel(1),'GPU #1');
@@ -22,5 +22,5 @@ test('administrators can search for the eGPU by its shown name',()=>{
  assert.deepEqual(filterAdminGpuReservations(rows,{query:'GPU #1'}).map(row=>row.gpu_id),[1]);
 });
 test('school node GPUs continue the numbering without taking the eGPU number',()=>{
- assert.deepEqual([0,1,2].map(nodeGpuNumber),[4,5,7]);
+ assert.deepEqual([0,1,2].map(nodeGpuNumber),[5,7,8]);
 });

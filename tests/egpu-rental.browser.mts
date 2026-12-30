@@ -32,20 +32,24 @@ try{for(const [width,theme,app]of[[1280,'light',false],[390,'dark',true],[320,'l
   if(/^\/api\/compute\/schools\/cbsh\/gpu\/resources\/[^/]+\/reservations$/.test(u.pathname)&&request.method()==='POST'){const reservation={id:'44444444-4444-4444-8444-444444444444',resource_id:u.pathname.split('/')[7],owner_id:session.user.id,status:'RESERVED',created_at:new Date().toISOString(),...request.postDataJSON()};nodeBookings.push(reservation);return json({reservation})}
   if(u.pathname.endsWith('/notebook'))return json({job:null,notebook_url:null});
   if(u.pathname.endsWith('/extension'))return json({can_extend:false,reason:'NOT_ACTIVE'});
-  if(u.pathname==='/api/gpu-status')return json({checkedAt:new Date().toISOString(),gpus:[1,2,3].map(id=>({id,status:'online'}))});
+  if(u.pathname==='/api/gpu-status')return json({checkedAt:new Date().toISOString(),gpus:[1,2,3,4].map(id=>({id,status:'online'}))});
   if(!['GET','HEAD'].includes(request.method())&&!u.pathname.startsWith('/backend/auth/'))return route.abort();return route.continue();
  });
  const page=await context.newPage(),errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(origin+'/dashboard?mode=researcher'+(app?'&native=1':'&demo-frame=web'),{waitUntil:'domcontentloaded'});
- // A GPU registered on the school's node is an ordinary tab between the shared GPUs and the eGPU.
- const tabs=page.getByLabel('GPU 예약 선택');await tabs.getByText('GPU #4',{exact:true}).waitFor();
- assert.deepEqual((await tabs.innerText()).split('\n').map(text=>text.trim()).filter(Boolean),['GPU #1','GPU #2','GPU #3','GPU #4','GPU #5','eGPU #1']);
- await page.getByText('GPU 4 · 연결됨',{exact:true}).waitFor();await page.getByText('GPU 5 · 준비 중',{exact:true}).waitFor();
- await tabs.getByText('GPU #5',{exact:true}).click();const preparing=page.getByRole('region',{name:'GPU #5 예약',exact:true});await preparing.waitFor();assert.equal(await preparing.getByRole('button',{name:'예약하기',exact:true}).isDisabled(),true);
- await tabs.getByText('GPU #4',{exact:true}).click();const node=page.getByRole('region',{name:'GPU #4 예약',exact:true});await node.waitFor();await preparing.waitFor({state:'detached'});await page.waitForFunction(()=>{const image=document.querySelector<HTMLImageElement>('img[alt="NVIDIA RTX 4500 Ada"]');return !!image?.complete&&image.naturalWidth>0});
- await page.screenshot({path:`${output}/${width}-${theme}-node.png`,fullPage:true});
+ // GPU #4 is booked by the week like GPUs 2 and 3. Node GPUs follow it, before the eGPU.
+ const tabs=page.getByLabel('GPU 예약 선택');await tabs.getByText('GPU #5',{exact:true}).waitFor();
+ assert.deepEqual((await tabs.innerText()).split('\n').map(text=>text.trim()).filter(Boolean),['GPU #1','GPU #2','GPU #3','GPU #4','GPU #5','GPU #7','eGPU #1']);
+ await page.getByText('GPU 4 · 연결됨',{exact:true}).waitFor();await page.getByText('GPU 7 · 준비 중',{exact:true}).waitFor();
+ await tabs.getByText('GPU #4',{exact:true}).click();await page.getByText('예약할 주차 선택',{exact:true}).waitFor();await page.getByText('RTX 4500 Ada',{exact:true}).waitFor();
+ await page.waitForFunction(()=>{const image=document.querySelector<HTMLImageElement>('img[alt="NVIDIA RTX 4500 Ada"]');return !!image?.complete&&image.naturalWidth>0});
+ await page.screenshot({path:`${output}/${width}-${theme}-gpu4.png`,fullPage:true});
+ await page.getByRole('button',{name:/1주 후/}).click();await page.getByRole('button',{name:'1주 예약 신청하기',exact:true}).click();await page.getByText('예약 신청을 보냈어요',{exact:true}).waitFor();
+ const weekly=[inserted.pop()].flat()[0] as Record<string,unknown>;assert.equal(weekly.gpu_id,4);assert.equal(weekly.status,'pending');
+ await tabs.getByText('GPU #7',{exact:true}).click();const preparing=page.getByRole('region',{name:'GPU #7 예약',exact:true});await preparing.waitFor();assert.equal(await preparing.getByRole('button',{name:'예약하기',exact:true}).isDisabled(),true);
+ await tabs.getByText('GPU #5',{exact:true}).click();const node=page.getByRole('region',{name:'GPU #5 예약',exact:true});await node.waitFor();await preparing.waitFor({state:'detached'});
  await node.getByRole('button',{name:'예약하기',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'GPU 예약하기',exact:true}).click();await node.getByText('GPU를 예약했어요.',{exact:false}).waitFor();
- assert.equal(nodeBookings.length,1);await page.locator('#my-gpu-reservations').getByRole('heading',{name:'GPU #4',exact:true}).waitFor();
+ assert.equal(nodeBookings.length,1);await page.locator('#my-gpu-reservations').getByRole('heading',{name:'GPU #5',exact:true}).waitFor();
  // Booking: day presets only, stored through the existing reservation table as a pending request.
  await page.getByText('eGPU #1',{exact:true}).first().waitFor();
  await page.getByLabel('GPU 예약 선택').getByText('eGPU #1',{exact:true}).click();
