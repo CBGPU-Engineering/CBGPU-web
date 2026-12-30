@@ -113,6 +113,10 @@ groups:
         expr: cbgpu_web_auto_restarts > 0
         labels: {severity: warning}
         annotations: {summary: '응답이 없어 자동으로 재시작함: {{ $labels.unit }}', description: '최근 6시간 {{ $value }}회. 3회가 되면 더 재시작하지 않습니다.'}
+      - alert: RouterSwitched
+        expr: cbgpu_net_switches > 0
+        labels: {severity: warning}
+        annotations: {summary: '인터넷이 안 되는 공유기에서 자동으로 벗어남', description: '최근 6시간 {{ $value }}회. 같은 선에 주소를 나눠 주는 공유기가 둘 이상 있습니다.'}
       - alert: FixAvailable
         expr: cbgpu_vulnerabilities_fixable > 0
         labels: {severity: warning}

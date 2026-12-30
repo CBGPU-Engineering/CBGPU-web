@@ -26,6 +26,8 @@ put "$here/etc/sshd.conf" /etc/ssh/sshd_config.d/00-cbgpu-keys-only.conf
 if [[ $changed == *00-cbgpu-keys-only* ]]; then sshd -t && systemctl reload ssh; fi  # open sessions stay
 put "$here/etc/modprobe.conf" /etc/modprobe.d/cbgpu-unused.conf
 put "$here/etc/sysctl.conf" /etc/sysctl.d/90-cbgpu.conf; sysctl -q -p /etc/sysctl.d/90-cbgpu.conf
+put "$here/etc/ignore-wrong-router.conf" /etc/systemd/network/10-netplan-eno1.network.d/ignore-wrong-router.conf
+if [[ $changed == *ignore-wrong-router* ]]; then networkctl reload; fi
 args prometheus "--config.file=/etc/cbgpu-ops/prometheus.yml --storage.tsdb.path=/var/lib/prometheus/metrics2/ --storage.tsdb.retention.time=45d --storage.tsdb.retention.size=8GB --web.listen-address=127.0.0.1:9090 --web.console.templates=/etc/cbgpu-ops/consoles"
 args prometheus-alertmanager "--config.file=/etc/cbgpu-ops/alertmanager.yml --storage.path=/var/lib/prometheus/alertmanager/ --web.listen-address=127.0.0.1:9093 --cluster.listen-address="
 args prometheus-node-exporter "--web.listen-address=127.0.0.1:9100 --collector.textfile.directory=/var/lib/prometheus/node-exporter --collector.filesystem.mount-points-exclude=^/(dev|proc|run|sys|snap|var/lib/docker|mnt)($|/)"

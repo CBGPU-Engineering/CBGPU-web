@@ -37,9 +37,14 @@ tests:
       - {series: 'cbgpu_job_ok{job_name="scan"}', values: '1x40'}
       - {series: 'cbgpu_vulnerabilities_fixable{where="host"}', values: '0x40'}
       - {series: 'cbgpu_web_auto_restarts{unit="cbgpu-isaac-web"}', values: '0x8 1x20'}
+      - {series: 'cbgpu_net_switches', values: '0x8 1x20'}
     alert_rule_test:
       - {eval_time: 1m, alertname: JobFailed, exp_alerts: []}
       - {eval_time: 5m, alertname: FixAvailable, exp_alerts: []}
+      - {eval_time: 1m, alertname: RouterSwitched, exp_alerts: []}
+      - eval_time: 5m
+        alertname: RouterSwitched
+        exp_alerts: [{exp_labels: {severity: warning}, exp_annotations: {summary: '인터넷이 안 되는 공유기에서 자동으로 벗어남', description: '최근 6시간 1회. 같은 선에 주소를 나눠 주는 공유기가 둘 이상 있습니다.'}}]
       - eval_time: 5m
         alertname: JobFailed
         exp_alerts: [{exp_labels: {severity: warning, job_name: isaac-check}, exp_annotations: {summary: '아이작심 자동 시험 실패: 공간을 열거나 학습할 수 없음'}}]

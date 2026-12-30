@@ -11,7 +11,7 @@ yes 'readings are fresh' 'time() - cbgpu_collect_timestamp_seconds < bool 90'
 curl -sf http://127.0.0.1:9090/consoles/cbgpu.html | grep -q CBGPU; say 'dashboard' $?
 echo '# alerts'; promtool test rules "$here/etc/rules.test.yml" >/dev/null 2>&1; say 'alert rules pass their tests' $?
 [ "$(curl -s http://127.0.0.1:9090/api/v1/alertmanagers | jq '.data.activeAlertmanagers|length')" = 1 ]; say 'alerts are routed' $?
-journalctl -u cbgpu-alert-discord --no-pager -o cat | grep -q '^delivered'; say 'an alert has reached Discord' $?
+journalctl -u cbgpu-alert-discord --no-pager -o cat | grep '^delivered' >/dev/null; say 'an alert has reached Discord' $?
 echo '# world backups on this computer'; yes 'none is overdue' 'count(ALERTS{alertname="WorldBackupStale"}) or vector(0)' 0
 yes 'scheduled jobs succeeded (4)' 'sum(cbgpu_job_ok)' 4; yes 'no serious hole has a fix waiting' 'sum(cbgpu_vulnerabilities_fixable)' 0
 echo '# code'
@@ -19,6 +19,7 @@ while read -r a b; do cmp -s "$here/$a" "$b"; say "same as git: $b" $?; done < <
   for f in "$here"/bin/*; do echo "bin/${f##*/} /opt/cbgpu/ops/${f##*/}"; done; for f in "$here"/units/*; do echo "units/${f##*/} /etc/systemd/system/${f##*/}"; done
   for f in prometheus rules alertmanager; do echo "etc/$f.yml /etc/cbgpu-ops/$f.yml"; done
   echo "etc/modprobe.conf /etc/modprobe.d/cbgpu-unused.conf"; echo "etc/sysctl.conf /etc/sysctl.d/90-cbgpu.conf"
+  echo "etc/ignore-wrong-router.conf /etc/systemd/network/10-netplan-eno1.network.d/ignore-wrong-router.conf"
   echo "etc/sshd.conf /etc/ssh/sshd_config.d/00-cbgpu-keys-only.conf"
   for s in cbgpu-minecraft cbgpu-minecraft-web cbgpu-isaac-web; do echo "limits/$s.service.conf $H/.config/systemd/user/$s.service.d/cbgpu.conf"; done)
 repo=$(cd "$here/../.." && pwd)  # the running games and spaces against this branch

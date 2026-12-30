@@ -1,0 +1,7 @@
+[Unit]
+Description=Leaves a router that gives no internet for one that does
+After=systemd-networkd.service
+[Service]
+Type=oneshot
+ExecStart=/opt/cbgpu/ops/net-watch.sh
+TimeoutStartSec=3min
