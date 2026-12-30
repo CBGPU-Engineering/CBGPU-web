@@ -23,6 +23,8 @@ COPY settings.json guide.md /opt/cbgpu/
 COPY --chmod=0755 start.sh /opt/cbgpu/start.sh
 # `pip install` goes to the person's own disk, so it is still there next time.
 ENV HOME=/home/work HUB__CACHE__PATH=/home/work/.isaac/hub LANG=C.UTF-8 PIP_TARGET=/home/work/.packages PYTHONPATH=/home/work/.packages PIP_DISABLE_PIP_VERSION_CHECK=1
+# Security fixes newer than NVIDIA's image. Raise the date to fetch them again.
+RUN echo 2026-12-30 && apt-get update -q && apt-get install -y -q --only-upgrade dbus dbus-bin dbus-daemon dbus-session-bus-common dbus-system-bus-common dbus-x11 libdbus-1-3 login.defs passwd linux-libc-dev && rm -rf /var/lib/apt/lists/*
 USER 2100:2100
 WORKDIR /home/work
 ENTRYPOINT ["/usr/bin/tini", "-g", "--", "/opt/cbgpu/start.sh"]
