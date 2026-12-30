@@ -11,9 +11,10 @@ export const SERVERS = [
 
 export type FixedServer = typeof SERVERS[number];
 
-/** No allow list: anyone who has the address can join, but only with a real account (online-mode). */
+/** No allow list: anyone who has the address can join, but only with a real account (online-mode).
+ * The relay on this computer is the only way in: nothing listens to the local network. */
 export function serverProperties(name: string, port: number): string {
-  return [`server-port=${port}`, `motd=${name}`, `max-players=${MAX_PLAYERS}`, 'difficulty=normal', 'online-mode=true', 'white-list=false', 'enforce-whitelist=false', 'enable-rcon=false', 'enable-query=false', 'view-distance=8', 'simulation-distance=6', 'spawn-protection=0'].join('\n') + '\n';
+  return [`server-port=${port}`, 'server-ip=127.0.0.1', `motd=${name}`, `max-players=${MAX_PLAYERS}`, 'difficulty=normal', 'online-mode=true', 'white-list=false', 'enforce-whitelist=false', 'enable-rcon=false', 'enable-query=false', 'view-distance=8', 'simulation-distance=6', 'spawn-protection=0'].join('\n') + '\n';
 }
 
 /** Player count after one log line. */
