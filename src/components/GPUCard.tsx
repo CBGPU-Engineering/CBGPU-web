@@ -167,11 +167,11 @@ export default function GPUCard({ id, name }: { id: number; name: string }) {
       <CardHeader className="p-0 overflow-hidden relative">
         <div className="relative w-full h-32">
           <Image
-            src="/img/rtx5000.jpg"
-            alt="GPU"
+            src={physical ? '/img/akitio-node-titan.png' : '/img/rtx5000.jpg'}
+            alt={physical ? 'AKiTiO Node Titan 외장 GPU' : 'GPU'}
             fill
             sizes="(max-width: 768px) 100vw, 400px"
-            className="object-cover"
+            className={physical ? 'object-contain p-2' : 'object-cover'}
           />
         </div>
         <div className="absolute top-2 right-2">

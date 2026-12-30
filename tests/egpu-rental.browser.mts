@@ -37,8 +37,8 @@ try{for(const [width,theme,app]of[[1280,'light',false],[390,'dark',true],[320,'l
  // GPUs registered on the school's own node are reachable from the same tab.
  const nodeGpus=page.getByRole('region',{name:'학교 서버 GPU',exact:true});await nodeGpus.getByRole('heading',{name:'RTX 4500 Ada A'}).waitFor();assert.equal(await nodeGpus.getByRole('button',{name:'예약하기',exact:true}).count(),2);
  // Booking: day presets only, stored through the existing reservation table as a pending request.
- await page.getByText('eGPU #6',{exact:true}).first().waitFor();
- await page.getByLabel('GPU 예약 선택').getByText('eGPU #6',{exact:true}).click();
+ await page.getByText('eGPU #1',{exact:true}).first().waitFor();
+ await page.getByLabel('GPU 예약 선택').getByText('eGPU #1',{exact:true}).click();
  await page.getByText('노트북에 직접 연결하는 외장 GPU예요.').waitFor();
  assert.equal(await page.getByRole('button',{name:'3시간',exact:true}).count(),0);
  await page.getByRole('button',{name:'3일',exact:true}).click();
