@@ -380,7 +380,7 @@ function DashboardSession() {
                 </Button>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3 px-4 md:px-6 py-3 border-b bg-muted/20"><span className="text-sm font-medium text-muted-foreground">예약할 GPU</span><ResourceSelection label="캘린더에서 예약할 GPU 선택" value={String(selectedGpuId)} onChange={value=>setSelectedGpuId(Number(value))} items={BOOKABLE_GPU_IDS.map(id=>({value:String(id),label:<span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className={cn('size-1.5 rounded-full',GPU_COLORS[id].dot)}/>{isPhysicalGpu(id)?'eGPU ':''}#{id}</span>}))}/></div>
+              <div className="flex flex-wrap items-center gap-3 px-4 md:px-6 py-3 border-b bg-muted/20"><span className="text-sm font-medium text-muted-foreground">예약할 GPU</span><ResourceSelection label="캘린더에서 예약할 GPU 선택" value={String(selectedGpuId)} onChange={value=>setSelectedGpuId(Number(value))} items={BOOKABLE_GPU_IDS.map(id=>({value:String(id),label:<span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className={cn('size-1.5 rounded-full',GPU_COLORS[id].dot)}/>{isPhysicalGpu(id)?gpuLabel(id):`#${id}`}</span>}))}/></div>
 
               <div className="grid grid-cols-7 border-b">
                 {WEEKDAYS.map(d => (
@@ -423,7 +423,7 @@ function DashboardSession() {
                             <Fragment key={j}>
                               <span className={cn('md:hidden size-1.5 rounded-full mt-0.5', c.dot)} />
                               <span className={cn('hidden md:inline text-sm font-semibold px-1.5 py-0.5 rounded-md border', c.bg, c.text, c.border)}>
-                                #{res.gpu_id}
+                                {isPhysicalGpu(res.gpu_id) ? gpuLabel(res.gpu_id) : `#${res.gpu_id}`}
                               </span>
                             </Fragment>
                           );
