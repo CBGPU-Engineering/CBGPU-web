@@ -42,7 +42,7 @@ try{for(const [width,theme,app]of[[1280,'light',false],[390,'dark',true],[320,'l
  assert.deepEqual((await tabs.innerText()).split('\n').map(text=>text.trim()).filter(Boolean),['GPU #1','GPU #2','GPU #3','GPU #4','GPU #5','eGPU #1']);
  await page.getByText('GPU 4 · 연결됨',{exact:true}).waitFor();await page.getByText('GPU 5 · 준비 중',{exact:true}).waitFor();
  await tabs.getByText('GPU #5',{exact:true}).click();const preparing=page.getByRole('region',{name:'GPU #5 예약',exact:true});await preparing.waitFor();assert.equal(await preparing.getByRole('button',{name:'예약하기',exact:true}).isDisabled(),true);
- await tabs.getByText('GPU #4',{exact:true}).click();const node=page.getByRole('region',{name:'GPU #4 예약',exact:true});await node.waitFor();await preparing.waitFor({state:'detached'});
+ await tabs.getByText('GPU #4',{exact:true}).click();const node=page.getByRole('region',{name:'GPU #4 예약',exact:true});await node.waitFor();await preparing.waitFor({state:'detached'});await page.waitForFunction(()=>{const image=document.querySelector<HTMLImageElement>('img[alt="NVIDIA RTX 4500 Ada"]');return !!image?.complete&&image.naturalWidth>0});
  await page.screenshot({path:`${output}/${width}-${theme}-node.png`,fullPage:true});
  await node.getByRole('button',{name:'예약하기',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'GPU 예약하기',exact:true}).click();await node.getByText('GPU를 예약했어요.',{exact:false}).waitFor();
  assert.equal(nodeBookings.length,1);await page.locator('#my-gpu-reservations').getByRole('heading',{name:'GPU #4',exact:true}).waitFor();

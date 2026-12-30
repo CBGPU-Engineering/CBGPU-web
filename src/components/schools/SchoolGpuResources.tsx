@@ -1,6 +1,7 @@
 'use client';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
+import Image from 'next/image';
 import {RefreshCw,Server,CalendarClock,ExternalLink} from 'lucide-react';
 import {useAuth} from '@/lib/useAuth';
 import {supabase} from '@/lib/supabase';
@@ -59,7 +60,7 @@ function Resources({schoolId,tab}:{schoolId:string;tab?:Tab}){
   const shown=[...bookings.filter(booking=>!ended(booking)),...bookings.filter(ended).slice(0,3)];
   return <>
    {selected&&<Card className="flex flex-col overflow-hidden rounded-2xl border-border bg-card shadow-sm" role="region" aria-label={gpuLabel(resourceNumber(selected.id)!)+' 예약'}>
-    <div className="flex h-32 items-center justify-center border-b bg-muted/30"><Server className="size-12 text-muted-foreground" aria-hidden="true"/></div>
+    <div className="relative flex h-32 items-center justify-center">{/RTX 4500 Ada/i.test(selected.name)?<Image src="/img/rtx4500-ada.png" alt="NVIDIA RTX 4500 Ada" fill sizes="(max-width: 768px) 100vw, 400px" className="object-contain p-2"/>:<Server className="size-12 text-muted-foreground" aria-hidden="true"/>}</div>
     <CardContent className="space-y-4 p-4">
      <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="text-xl font-bold">{gpuLabel(resourceNumber(selected.id)!)}</h3><p className="text-sm font-semibold text-muted-foreground">{selected.name} · {Math.round(selected.memory_total_mib/1024)}GB</p></div><Badge className="shrink-0" variant={ready(selected)?'success':'muted'}>{ready(selected)?'예약 가능':'준비 중'}</Badge></div>
      <div className="space-y-1 rounded-xl border border-border bg-muted/30 p-3 text-sm text-muted-foreground">{ready(selected)?<><p>한 번에 4시간까지 예약하고 Jupyter로 사용해요. 승인을 기다리지 않아도 돼요.</p><p>다른 사람의 예약은 달력에 나오지 않아요. 시간이 겹치면 예약할 때 알려드려요.</p></>:<p>{reasons[selected.reason]||'실행 환경이 아직 준비되지 않았어요.'} 준비되면 바로 예약할 수 있어요.</p>}</div>
