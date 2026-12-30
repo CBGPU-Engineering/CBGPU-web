@@ -28,7 +28,7 @@ for f in session.sh firewall.sh; do cmp -s "$repo/gpu-pc/isaac/$f" /opt/cbgpu/is
 for f in web tunnel; do cmp -s "$repo/deploy/minecraft/cbgpu-minecraft-$f.service" $H/.config/systemd/user/cbgpu-minecraft-$f.service; say "same as git: cbgpu-minecraft-$f.service" $?; done
 cmp -s "$repo/deploy/isaac/cbgpu-isaac-web.service" $H/.config/systemd/user/cbgpu-isaac-web.service; say 'same as git: cbgpu-isaac-web.service' $?
 [ -z "$(sudo -u cbgpu git -C "$repo" status --porcelain -- deploy gpu-pc scripts src tests)" ]; say 'everything is committed' $?
-echo '# exposure'; open=$(ss -tlnH | awk '{print $4}' | grep -vE '^(127\.|\[::1\]|.*:22$)' | sort -u | tr '\n' ' '); [ -z "$open" ]; say "listening beyond this computer: ${open:-none}" $?
+echo '# exposure'; open=$(ss -tlnH | awk '{print $4}' | grep -vE '^(127\.|\[::1\]|\[::ffff:127\.|.*:22$)' | sort -u | tr '\n' ' '); [ -z "$open" ]; say "listening beyond this computer: ${open:-none}" $?
 [ "$(sshd -T -C user=cbgpu,host=x,addr=10.0.0.1 | grep -c '^passwordauthentication no')" = 1 ]; say 'SSH takes keys only' $?
 loose=$(find $H/.cbgpu-* $H/.cloudflared /etc/cbgpu-ops -maxdepth 2 -type f \( -name '*.env' -o -name '*.key' -o -name '*token' -o -name '*.pem' -o -name '*.toml' -o -path '*cloudflared*.json' \) -perm /077); [ -z "$loose" ]; say "secret files are private $loose" $?
 for u in cbgpu-minecraft-web cbgpu-isaac-web; do grep -q '^NoNewPrivs:.*1' /proc/"$(systemctl --machine=cbgpu@.host --user show -p MainPID --value $u)"/status; say "$u cannot become root" $?; done
