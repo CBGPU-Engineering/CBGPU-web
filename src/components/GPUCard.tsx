@@ -26,6 +26,8 @@ const DURATION_PRESETS = [
   { label: '3일', hours: 72 },
   { label: '7일', hours: 168 },
 ];
+/** Lending hardware by the day, for up to a month. */
+const LOAN_PRESETS = [1, 2, 3, 7, 14, 30].map(days => ({ label: `${days}일`, hours: days * 24 }));
 const NEXT_14_DAYS = Array.from({ length: 14 }, (_, i) => addDays(startOfDay(new Date()), i));
 
 /** A couple minutes of slack so "지금 바로 시작" doesn't immediately fail the
@@ -46,8 +48,7 @@ export default function GPUCard({ id, name }: { id: number; name: string }) {
   const { isApproved } = useAuth();
   const gpuPermission=useSchoolResourcePermission('gpu',isApproved);
   const physical = isPhysicalGpu(id);
-  // Handing over hardware for a few hours is not practical, so lend it by the day.
-  const presets = physical ? DURATION_PRESETS.filter(p => p.hours >= 24) : DURATION_PRESETS;
+  const presets = physical ? LOAN_PRESETS : DURATION_PRESETS;
   const defaultHours = physical ? 24 : 3;
   const requestInProgress=useRef(false);
   const [selectedDate, setSelectedDate] = useState(() => startOfDay(new Date()));
@@ -149,7 +150,7 @@ export default function GPUCard({ id, name }: { id: number; name: string }) {
     }
   };
 
-  const next7Days = Array.from({ length: 7 }, (_, i) => addDays(startOfDay(new Date()), i));
+  const scheduleDays = Array.from({ length: physical ? 30 : 7 }, (_, i) => addDays(startOfDay(new Date()), i));
   
   const getReservationsForDay = (day: Date) => {
     const dayStart = startOfDay(day);
@@ -208,7 +209,7 @@ export default function GPUCard({ id, name }: { id: number; name: string }) {
         {showSchedule ? (
           <div className="space-y-4 animate-in fade-in slide-in-from-top-1 duration-300">
             <div className="max-h-60 overflow-y-auto space-y-4 pr-1 custom-scrollbar">
-              {next7Days.map((day, idx) => {
+              {scheduleDays.map((day, idx) => {
                 const dayReservations = getReservationsForDay(day);
                 return (
                   <div key={idx} className="space-y-1.5">
@@ -290,8 +291,8 @@ export default function GPUCard({ id, name }: { id: number; name: string }) {
             </div>
 
             <div>
-              <label className="text-xs font-bold text-muted-foreground ml-1">{physical ? '대여 기간' : '사용 시간'} <span className="text-primary/60 normal-case">(최대 7일)</span></label>
-              <div className="grid grid-cols-4 gap-1.5 mt-1.5">
+              <label className="text-xs font-bold text-muted-foreground ml-1">{physical ? '대여 기간' : '사용 시간'} <span className="text-primary/60 normal-case">(최대 {physical ? 30 : 7}일)</span></label>
+              <div className={`grid gap-1.5 mt-1.5 ${physical ? 'grid-cols-3' : 'grid-cols-4'}`}>
                 {presets.map((p) => (
                   <button
                     key={p.hours}
