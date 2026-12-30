@@ -1,0 +1,26 @@
+# promtool test rules etc/rules.test.yml
+rule_files: [rules.yml]
+evaluation_interval: 15s
+tests:
+  - interval: 15s
+    input_series:
+      - {series: 'cbgpu_probe_up{service="isaac",target="isaac-web"}', values: '1x20 0x40'}
+      - {series: 'cbgpu_minecraft_tps{server="mod"}', values: '20x20 12x40'}
+      - {series: 'cbgpu_minecraft_tps{server="java"}', values: '20x60'}
+      - {series: 'node_filesystem_avail_bytes{mountpoint="/"}', values: '80e9x60'}
+      - {series: 'node_memory_MemAvailable_bytes', values: '30x60'}
+      - {series: 'node_memory_MemTotal_bytes', values: '1000x60'}
+    alert_rule_test:
+      - {eval_time: 5m, alertname: ServiceDown, exp_alerts: []}
+      - eval_time: 8m
+        alertname: ServiceDown
+        exp_alerts: [{exp_labels: {severity: critical, service: isaac, target: isaac-web}, exp_annotations: {summary: '아이작심 접속 불가: isaac-web', description: '90초 넘게 응답이 없습니다.'}}]
+      - eval_time: 10m
+        alertname: MinecraftSlow
+        exp_alerts: [{exp_labels: {severity: warning, service: minecraft, server: mod}, exp_annotations: {summary: '마인크래프트 성능 저하: mod', description: '현재 값 12.0 (정상: TPS 20, 틱당 50ms 미만)'}}]
+      - eval_time: 10m
+        alertname: MemoryLow
+        exp_alerts: [{exp_labels: {severity: critical}, exp_annotations: {summary: '메모리 부족: 3% 남음'}}]
+      - eval_time: 10m
+        alertname: DiskLow
+        exp_alerts: [{exp_labels: {severity: warning, mountpoint: /}, exp_annotations: {summary: '디스크 부족: 74.51GiB 남음', description: '약 65GB 아래로 내려가면 새 아이작심 공간이 열리지 않습니다.'}}]

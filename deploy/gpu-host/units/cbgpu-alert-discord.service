@@ -1,0 +1,16 @@
+[Unit]
+Description=Sends monitoring alerts to Discord
+After=network-online.target
+Wants=network-online.target
+[Service]
+User=cbgpu
+ExecStart=/opt/cbgpu/ops/alert-discord.py
+Restart=always
+RestartSec=5
+MemoryMax=768M
+CPUWeight=20
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+[Install]
+WantedBy=multi-user.target

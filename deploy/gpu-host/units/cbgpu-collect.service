@@ -1,0 +1,19 @@
+[Unit]
+Description=Measures the Minecraft and Isaac Sim services
+After=docker.service
+[Service]
+ExecStart=/opt/cbgpu/ops/collect.py
+Restart=always
+RestartSec=10
+MemoryMax=256M
+CPUWeight=20
+Nice=5
+ProtectSystem=strict
+ReadWritePaths=/var/lib/prometheus/node-exporter
+ProtectHome=read-only
+PrivateTmp=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_SYS_PTRACE CAP_DAC_READ_SEARCH CAP_DAC_OVERRIDE CAP_SETUID CAP_SETGID CAP_SYS_ADMIN CAP_SYS_RAWIO CAP_KILL
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+[Install]
+WantedBy=multi-user.target

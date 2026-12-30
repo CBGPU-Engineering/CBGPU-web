@@ -1,0 +1,8 @@
+[Unit]
+Description=Restores the newest copies to a temporary folder and checks them
+[Timer]
+OnCalendar=Mon *-*-* 04:30:00
+RandomizedDelaySec=5m
+Persistent=yes
+[Install]
+WantedBy=timers.target
