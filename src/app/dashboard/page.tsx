@@ -4,9 +4,9 @@ import GpuReservationExtension from '@/components/gpu/GpuReservationExtension';
 import { useEffect, useState, useRef, Fragment } from 'react';
 import { supabase } from '@/lib/supabase';
 import { fetchGpuEndpoints, FALLBACK_GPU_ENDPOINTS, type GpuEndpoint } from '@/lib/gpuEndpoints';
-import { BOOKABLE_GPU_IDS, EGPU_ID, EGPU_NAME, gpuLabel, isPhysicalGpu } from '@/lib/gpuCatalog';
+import { EGPU_ID, REMOTE_GPU_IDS, EGPU_NAME, gpuLabel, isPhysicalGpu } from '@/lib/gpuCatalog';
 import GPUCard from '@/components/GPUCard';
-import SchoolGpuResources from '@/components/schools/SchoolGpuResources';
+import SchoolGpuResources, { type NodeGpu } from '@/components/schools/SchoolGpuResources';
 import { useSchoolScope } from '@/components/schools/SchoolScope';
 import WeeklyGPUCard from '@/components/WeeklyGPUCard';
 import { Button } from '@/components/ui/button';
@@ -30,6 +30,7 @@ const GPU_COLORS: Record<number, { bg: string; text: string; border: string; dot
   2: { bg: 'bg-violet-500/15',  text: 'text-violet-600',  border: 'border-violet-500/30',  dot: 'bg-violet-500' },
   3: { bg: 'bg-emerald-500/15', text: 'text-emerald-600', border: 'border-emerald-500/30', dot: 'bg-emerald-500' },
   4: { bg: 'bg-orange-500/15',  text: 'text-orange-600',  border: 'border-orange-500/30',  dot: 'bg-orange-500' },
+  5: { bg: 'bg-pink-500/15',    text: 'text-pink-600',    border: 'border-pink-500/30',    dot: 'bg-pink-500' },
   [EGPU_ID]: { bg: 'bg-cyan-500/15', text: 'text-cyan-600', border: 'border-cyan-500/30', dot: 'bg-cyan-500' },
 };
 const WEEKDAYS = ['월', '화', '수', '목', '금', '토', '일'];
@@ -67,6 +68,22 @@ function DashboardSession() {
   const { resource: schoolResource } = useSchoolScope();
   const nodeSchoolId = schoolResource.status === 'ready' ? schoolResource.current?.school_id : undefined;
   const [selectedGpuId, setSelectedGpuId] = useState(1);
+  // GPUs on the school's own node sit in the same tabs; their booking goes through the node registry.
+  const [nodeGpus, setNodeGpus] = useState<NodeGpu[]>([]);
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [nodeBookingsSlot, setNodeBookingsSlot] = useState<HTMLDivElement | null>(null);
+  const selectedNode = nodeGpus.find(gpu => gpu.id === selectedNodeId) ?? null;
+  const selectedTab = selectedNode ? `node:${selectedNode.id}` : String(selectedGpuId);
+  const selectTab = (value: string) => {
+    const node = value.startsWith('node:') ? value.slice(5) : null;
+    setSelectedNodeId(node);
+    if (!node) setSelectedGpuId(Number(value));
+  };
+  const gpuTabs = [
+    ...REMOTE_GPU_IDS.map(id => ({ value: String(id), number: id })),
+    ...nodeGpus.map(gpu => ({ value: `node:${gpu.id}`, number: gpu.number })),
+    { value: String(EGPU_ID), number: EGPU_ID },
+  ];
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [calendarReservations, setCalendarReservations] = useState<any[]>([]);
   const [selectedDay, setSelectedDay] = useState<Date | null>(null);
@@ -115,7 +132,8 @@ function DashboardSession() {
   const getReservationsForDay = (day: Date) => {
     const dayStart = new Date(day); dayStart.setHours(0, 0, 0, 0);
     const dayEnd = new Date(day); dayEnd.setHours(23, 59, 59, 999);
-    return calendarReservations.filter(res => {
+    const nodeBookings = nodeGpus.flatMap(gpu => gpu.bookings.map(booking => ({ ...booking, gpu_id: gpu.number })));
+    return [...calendarReservations, ...nodeBookings].filter(res => {
       const s = parseISO(res.start_time);
       const e = parseISO(res.end_time);
       return s <= dayEnd && e >= dayStart;
@@ -350,6 +368,12 @@ function DashboardSession() {
                 </ResourceStatus>
               );
             })}
+            {nodeGpus.map(gpu => (
+              <ResourceStatus key={gpu.id} value={gpu.state} className="inline-flex items-center gap-1.5 px-2.5 py-2 bg-muted rounded-xl border border-border/40">
+                {gpu.state === 'online' ? <Wifi className="size-3 text-emerald-600" aria-hidden="true"/> : gpu.state === 'offline' ? <WifiOff className="size-3 text-destructive" aria-hidden="true"/> : <span className="size-2 rounded-full bg-muted-foreground/50" aria-hidden="true"/>}
+                <span className="text-sm font-semibold text-muted-foreground">GPU {gpu.number} · {gpu.state === 'online' ? '연결됨' : gpu.state === 'offline' ? '연결 끊김' : '준비 중'}</span>
+              </ResourceStatus>
+            ))}
             <Button variant="ghost" size="icon" className="min-h-11 min-w-11" onClick={checkGpuStatus} disabled={statusRefreshing} aria-label="GPU 연결 상태 새로고침">
               <RefreshCw className={cn("size-4",statusRefreshing&&"animate-spin motion-reduce:animate-none")} />
             </Button>
@@ -380,7 +404,7 @@ function DashboardSession() {
                 </Button>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3 px-4 md:px-6 py-3 border-b bg-muted/20"><span className="text-sm font-medium text-muted-foreground">예약할 GPU</span><ResourceSelection label="캘린더에서 예약할 GPU 선택" value={String(selectedGpuId)} onChange={value=>setSelectedGpuId(Number(value))} items={BOOKABLE_GPU_IDS.map(id=>({value:String(id),label:<span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className={cn('size-1.5 rounded-full',GPU_COLORS[id].dot)}/>{isPhysicalGpu(id)?gpuLabel(id):`#${id}`}</span>}))}/></div>
+              <div className="flex flex-wrap items-center gap-3 px-4 md:px-6 py-3 border-b bg-muted/20"><span className="text-sm font-medium text-muted-foreground">예약할 GPU</span><ResourceSelection label="캘린더에서 예약할 GPU 선택" value={selectedTab} onChange={selectTab} items={gpuTabs.map(({value,number:id})=>({value,label:<span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className={cn('size-1.5 rounded-full',(GPU_COLORS[id]??GPU_COLORS[4]).dot)}/>{isPhysicalGpu(id)?gpuLabel(id):`#${id}`}</span>}))}/></div>
 
               <div className="grid grid-cols-7 border-b">
                 {WEEKDAYS.map(d => (
@@ -418,7 +442,7 @@ function DashboardSession() {
                       </span>
                       <div className="flex flex-wrap gap-0.5">
                         {dayRes.map((res, j) => {
-                          const c = GPU_COLORS[res.gpu_id];
+                          const c = GPU_COLORS[res.gpu_id] ?? GPU_COLORS[4];
                           return (
                             <Fragment key={j}>
                               <span className={cn('md:hidden size-1.5 rounded-full mt-0.5', c.dot)} />
@@ -452,7 +476,7 @@ function DashboardSession() {
                       <p className="text-muted-foreground font-bold text-sm opacity-50 py-4 text-center">{calendarError?'예약 정보를 다시 확인해 주세요.':'예약 없음'}</p>
                     ) : (
                       selectedDayReservations.map((res) => {
-                        const c = GPU_COLORS[res.gpu_id];
+                        const c = GPU_COLORS[res.gpu_id] ?? GPU_COLORS[4];
                         return (
                           <div key={res.id} className="relative pl-4 pr-3 py-3 rounded-2xl border border-border/40 bg-card overflow-hidden tilt-3d transition-all">
                             <span className={cn('absolute inset-y-0 left-0 w-1', c.dot)} />
@@ -486,17 +510,18 @@ function DashboardSession() {
             <p className="text-sm text-muted-foreground font-bold">GPU와 이용 시간을 선택해 예약을 신청해 주세요.</p>
           </div>
           <ResourceSelection label="GPU 예약 선택"
-            items={BOOKABLE_GPU_IDS.map(id => ({ value: String(id), label: gpuLabel(id) }))}
-            value={String(selectedGpuId)}
-            onChange={(v) => setSelectedGpuId(Number(v))}
+            items={gpuTabs.map(({ value, number }) => ({ value, label: gpuLabel(number) }))}
+            value={selectedTab}
+            onChange={selectTab}
           />
-          <ResourcePanel value={selectedGpuId}>
+          {!selectedNode && <ResourcePanel value={selectedGpuId}>
             {selectedGpuId === 1
               ? <GPUCard key={1} id={1} name="RTX5000" />
               : isPhysicalGpu(selectedGpuId)
               ? <GPUCard key={selectedGpuId} id={selectedGpuId} name={EGPU_NAME} />
               : <WeeklyGPUCard key={selectedGpuId} id={selectedGpuId} name="RTX5000" />}
-          </ResourcePanel>
+          </ResourcePanel>}
+          {nodeSchoolId && <SchoolGpuResources schoolId={nodeSchoolId} tab={{ selectedId: selectedNodeId, bookingsSlot: nodeBookingsSlot, onGpus: setNodeGpus }} />}
         </div>
 
       {!user ? (
@@ -558,6 +583,7 @@ function DashboardSession() {
           </div>
         )}
 
+        <div ref={setNodeBookingsSlot} />
         {reservationError&&<div role="alert" className="mb-4 rounded-xl border border-destructive/30 p-4 text-sm"><p>{reservationError}</p><Button variant="outline" className="mt-3" disabled={reservationRefreshing} onClick={()=>void fetchMyReservations()}>내 예약 다시 확인</Button></div>}
         {loading ? (
           <div className="py-16 flex items-center justify-center">
@@ -724,8 +750,6 @@ function DashboardSession() {
       </div>
       )}
       </section>
-
-      {nodeSchoolId && <SchoolGpuResources schoolId={nodeSchoolId} embedded />}
 
       <Dialog open={!!endTarget} onOpenChange={(open) => { if (!open) setEndTarget(null); }}>
         <DialogContent className="max-w-sm rounded-2xl">

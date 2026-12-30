@@ -12,7 +12,7 @@ try{for(const [width,theme,app]of[[1280,'light',false],[390,'dark',true],[320,'l
  const context=await browser.newContext({viewport:{width,height:900},colorScheme:theme,locale:'ko-KR',timezoneId:'Asia/Seoul',reducedMotion:'reduce',userAgent:app?'Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36 Version/4.0 Chrome/131.0 Mobile Safari/537.36':undefined});
  await context.addInitScript(s=>localStorage.setItem('sb-localhost-auth-token',JSON.stringify(s)),session);
  const rows=[{id:active,gpu_id:6},{id:remote,gpu_id:1}].map(row=>({...row,user_id:session.user.id,status:'approved',start_time:new Date(Date.now()-3600000).toISOString(),end_time:new Date(Date.now()+86400000).toISOString(),created_at:new Date().toISOString()}));
- const inserted:Record<string,unknown>[]=[],updated:string[]=[],passwords:number[]=[];
+ const inserted:Record<string,unknown>[]=[],updated:string[]=[],nodeBookings:Record<string,unknown>[]=[],passwords:number[]=[];
  await context.route('**/*',async route=>{const request=route.request(),u=new URL(request.url());if(!['localhost','127.0.0.1'].includes(u.hostname))return route.abort();const json=(body:unknown,status=200)=>route.fulfill({status,json:body});
   const school={id:'cbsh',official_name:'대여 검증 학교',display_name:'대여 검증 학교',type:'HIGH',region:'test',status:'APPROVED',features:['gpu_compute','school_life','projects','community','ai'],life_capabilities:{timetable:true,meal:true,news:true},brand_color:'#3182f6',logo_path:null};
   const resources={gpu:true,study:true,school_storage:true,fabrication:true,school_compute:true,contests:true,ai:true,central_cpu:true};
@@ -27,15 +27,25 @@ try{for(const [width,theme,app]of[[1280,'light',false],[390,'dark',true],[320,'l
   }
   if(u.pathname.startsWith('/backend/rest/v1/rpc/get_gpu_'))return json([{id:active,gpu_id:6,start_time:rows[0].start_time,end_time:rows[0].end_time}].filter(()=>request.postDataJSON()?.p_gpu_id==null));
   if(u.pathname.includes('/rpc/get_active_gpu_password')){passwords.push(request.postDataJSON().p_gpu_id);return json('synthetic')}
-  if(u.pathname==='/api/compute/schools/cbsh/gpu/resources')return json({items:['A','B'].map((name,index)=>({id:`33333333-3333-4333-8333-33333333333${index}`,node_id:active,school_id:'cbsh',name:'RTX 4500 Ada '+name,memory_total_mib:24570,state:'READY',reason:'',execution_enabled:true,execution_ready:true,transport_ready:true,sharing_enabled:false}))});
-  if(u.pathname==='/api/compute/schools/cbsh/gpu/reservations')return json({items:[]});
+  if(u.pathname==='/api/compute/schools/cbsh/gpu/resources')return json({items:['A','B'].map((name,index)=>({id:`33333333-3333-4333-8333-33333333333${index}`,node_id:active,school_id:'cbsh',name:'RTX 4500 Ada '+name,memory_total_mib:24570,state:index?'NONRUNNABLE':'READY',reason:index?'EXECUTOR_NOT_CONFIGURED':'',execution_enabled:!index,execution_ready:!index,transport_ready:!index,sharing_enabled:false}))});
+  if(u.pathname==='/api/compute/schools/cbsh/gpu/reservations')return json({items:nodeBookings});
+  if(/^\/api\/compute\/schools\/cbsh\/gpu\/resources\/[^/]+\/reservations$/.test(u.pathname)&&request.method()==='POST'){const reservation={id:'44444444-4444-4444-8444-444444444444',resource_id:u.pathname.split('/')[7],owner_id:session.user.id,status:'RESERVED',created_at:new Date().toISOString(),...request.postDataJSON()};nodeBookings.push(reservation);return json({reservation})}
+  if(u.pathname.endsWith('/notebook'))return json({job:null,notebook_url:null});
+  if(u.pathname.endsWith('/extension'))return json({can_extend:false,reason:'NOT_ACTIVE'});
   if(u.pathname==='/api/gpu-status')return json({checkedAt:new Date().toISOString(),gpus:[1,2,3].map(id=>({id,status:'online'}))});
   if(!['GET','HEAD'].includes(request.method())&&!u.pathname.startsWith('/backend/auth/'))return route.abort();return route.continue();
  });
  const page=await context.newPage(),errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(origin+'/dashboard?mode=researcher'+(app?'&native=1':'&demo-frame=web'),{waitUntil:'domcontentloaded'});
- // GPUs registered on the school's own node are reachable from the same tab.
- const nodeGpus=page.getByRole('region',{name:'학교 서버 GPU',exact:true});await nodeGpus.getByRole('heading',{name:'RTX 4500 Ada A'}).waitFor();assert.equal(await nodeGpus.getByRole('button',{name:'예약하기',exact:true}).count(),2);
+ // A GPU registered on the school's node is an ordinary tab between the shared GPUs and the eGPU.
+ const tabs=page.getByLabel('GPU 예약 선택');await tabs.getByText('GPU #4',{exact:true}).waitFor();
+ assert.deepEqual((await tabs.innerText()).split('\n').map(text=>text.trim()).filter(Boolean),['GPU #1','GPU #2','GPU #3','GPU #4','GPU #5','eGPU #1']);
+ await page.getByText('GPU 4 · 연결됨',{exact:true}).waitFor();await page.getByText('GPU 5 · 준비 중',{exact:true}).waitFor();
+ await tabs.getByText('GPU #5',{exact:true}).click();const preparing=page.getByRole('region',{name:'GPU #5 예약',exact:true});await preparing.waitFor();assert.equal(await preparing.getByRole('button',{name:'예약하기',exact:true}).isDisabled(),true);
+ await tabs.getByText('GPU #4',{exact:true}).click();const node=page.getByRole('region',{name:'GPU #4 예약',exact:true});await node.waitFor();await preparing.waitFor({state:'detached'});await page.waitForFunction(()=>{const image=document.querySelector<HTMLImageElement>('img[alt="NVIDIA RTX 4500 Ada"]');return !!image?.complete&&image.naturalWidth>0});
+ await page.screenshot({path:`${output}/${width}-${theme}-node.png`,fullPage:true});
+ await node.getByRole('button',{name:'예약하기',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'GPU 예약하기',exact:true}).click();await node.getByText('GPU를 예약했어요.',{exact:false}).waitFor();
+ assert.equal(nodeBookings.length,1);await page.locator('#my-gpu-reservations').getByRole('heading',{name:'GPU #4',exact:true}).waitFor();
  // Booking: day presets only, stored through the existing reservation table as a pending request.
  await page.getByText('eGPU #1',{exact:true}).first().waitFor();
  await page.getByLabel('GPU 예약 선택').getByText('eGPU #1',{exact:true}).click();
