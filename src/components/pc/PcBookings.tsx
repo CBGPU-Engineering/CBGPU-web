@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { DISK_GB, FREE_HOURS, HOUR_CHOICES, KEEP_DAYS, MAX_DAYS_AHEAD, PC_TABS, REASON_MAX, REASON_MIN, type PcTab } from '@/lib/pcRules';
+import { useAlert } from '@/lib/alert';
 import { supabase } from '@/lib/supabase';
 
 type Row = { id: string; start: number; end: number; mine: boolean; code?: string; state?: 'pending' | 'rejected' };
@@ -10,6 +11,7 @@ const card = 'rounded-3xl bg-card p-4 ring-1 ring-foreground/10';
 const time = (value: number) => new Date(value).toLocaleString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit' });
 
 export default function PcBookings() {
+  const { confirm } = useAlert();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [message, setMessage] = useState('');
   const [start, setStart] = useState('');
@@ -58,6 +60,11 @@ export default function PcBookings() {
       const { url } = await call('POST', { open: id, tab });
       if (page) page.location.replace(url); else window.location.assign(url);
     } catch (error) { page?.close(); throw error; }
+  }
+
+  async function endForOther(id: string) {
+    if (!await confirm({ title: '이 예약을 끝낼까요?', message: '쓰고 있다면 학습이 바로 멈춰요. 파일은 남아요.', confirmLabel: '예약 끝내기', cancelLabel: '취소' })) return;
+    await act(() => call('DELETE', undefined, '?id=' + id), '예약을 끝냈어요.');
   }
 
   const long = hours > FREE_HOURS;
@@ -121,7 +128,7 @@ export default function PcBookings() {
             <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => void act(() => call('DELETE', undefined, '?id=' + row.id), '예약을 취소했어요.')}>예약 취소</Button>
           </> : <>
             <p className="text-sm text-muted-foreground">다른 학생이 예약했어요.</p>
-            {admin && <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => { if (window.confirm('이 예약을 끝낼까요? 쓰고 있다면 학습이 바로 멈춰요. 파일은 남아요.')) void act(() => call('DELETE', undefined, '?id=' + row.id), '예약을 끝냈어요.'); }}>관리자 권한으로 끝내기</Button>}
+            {admin && <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => void endForOther(row.id)}>관리자 권한으로 끝내기</Button>}
           </>}
         </section>
       ))}
