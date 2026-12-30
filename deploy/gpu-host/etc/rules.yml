@@ -101,3 +101,19 @@ groups:
         for: 10m
         labels: {severity: critical, service: minecraft}
         annotations: {summary: '월드 백업이 13시간 넘게 만들어지지 않음: {{ $labels.server }}'}
+      - alert: JobFailed
+        expr: cbgpu_job_ok == 0
+        labels: {severity: warning}
+        annotations: {summary: '{{ if eq $labels.job_name "isaac-backup" }}아이작심 파일 백업 실패{{ else if eq $labels.job_name "restore-test" }}백업 복원 시험 실패{{ else if eq $labels.job_name "isaac-check" }}아이작심 자동 시험 실패: 공간을 열거나 학습할 수 없음{{ else }}취약점 검사 실패{{ end }}'}
+      - alert: JobStale  # daily jobs 3 days (a long booking may postpone the trial), weekly ones 16
+        expr: time() - cbgpu_job_success_timestamp_seconds{job_name="isaac-backup"} > 3 * 86400 or time() - cbgpu_job_success_timestamp_seconds{job_name=~"restore-test|scan"} > 16 * 86400
+        labels: {severity: warning}
+        annotations: {summary: '오래 실행되지 않은 작업: {{ $labels.job_name }}'}
+      - alert: WebRestarted
+        expr: cbgpu_web_auto_restarts > 0
+        labels: {severity: warning}
+        annotations: {summary: '응답이 없어 자동으로 재시작함: {{ $labels.unit }}', description: '최근 6시간 {{ $value }}회. 3회가 되면 더 재시작하지 않습니다.'}
+      - alert: FixAvailable
+        expr: cbgpu_vulnerabilities_fixable > 0
+        labels: {severity: warning}
+        annotations: {summary: '수정본이 나온 높음 이상 취약점: {{ $labels.where }} {{ $value }}개 패키지', description: '목록: /var/lib/cbgpu-ops/vulnerabilities.txt'}

@@ -13,6 +13,7 @@ echo '# alerts'; promtool test rules "$here/etc/rules.test.yml" >/dev/null 2>&1;
 [ "$(curl -s http://127.0.0.1:9090/api/v1/alertmanagers | jq '.data.activeAlertmanagers|length')" = 1 ]; say 'alerts are routed' $?
 journalctl -u cbgpu-alert-discord --no-pager -o cat | grep -q '^delivered'; say 'an alert has reached Discord' $?
 echo '# world backups on this computer'; yes 'none is overdue' 'count(ALERTS{alertname="WorldBackupStale"}) or vector(0)' 0
+yes 'scheduled jobs succeeded (4)' 'sum(cbgpu_job_ok)' 4; yes 'no serious hole has a fix waiting' 'sum(cbgpu_vulnerabilities_fixable)' 0
 echo '# code'
 while read -r a b; do cmp -s "$here/$a" "$b"; say "same as git: $b" $?; done < <(
   for f in "$here"/bin/*; do echo "bin/${f##*/} /opt/cbgpu/ops/${f##*/}"; done; for f in "$here"/units/*; do echo "units/${f##*/} /etc/systemd/system/${f##*/}"; done

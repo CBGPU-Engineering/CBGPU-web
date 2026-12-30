@@ -1,0 +1,11 @@
+# Looked at on 2026-12-30. Each comes back for a new look when its date passes.
+# Inside Paper's own start program, which only ever unpacks Paper itself; the newest Paper has them too.
+CVE-2021-35515 exp:2027-04-01
+CVE-2021-35516 exp:2027-04-01
+CVE-2021-35517 exp:2027-04-01
+CVE-2021-36090 exp:2027-04-01
+CVE-2025-67030 exp:2027-04-01
+# Guava copy inside Fabric's sponge-mixin: it reads only the mods we chose.
+CVE-2026-102554 exp:2027-04-01
+# setuptools 70.3.0 is only a line in the Isaac image's package list; the files are newer versions.
+CVE-2025-47273 exp:2027-04-01

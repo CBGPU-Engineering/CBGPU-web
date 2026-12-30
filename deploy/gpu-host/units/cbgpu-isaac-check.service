@@ -1,0 +1,10 @@
+[Unit]
+Description=Opens a trial Isaac Sim space and trains in it
+After=docker.service
+[Service]
+Type=oneshot
+ExecStart=/opt/cbgpu/ops/job.sh isaac-check /opt/cbgpu/ops/isaac-check.sh
+Nice=15
+IOSchedulingClass=idle
+CPUWeight=10
+TimeoutStartSec=10min

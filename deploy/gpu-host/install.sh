@@ -11,13 +11,13 @@ put() { # source, destination, mode, owner
 }
 args() { local t; t=$(mktemp); printf 'ARGS="%s"\n' "$2" > "$t"; put "$t" "/etc/default/$1"; rm "$t"; }
 
-missing=(); for p in prometheus prometheus-alertmanager prometheus-node-exporter smartmontools jq; do dpkg -s $p >/dev/null 2>&1 || missing+=($p); done
+missing=(); for p in prometheus prometheus-alertmanager prometheus-node-exporter smartmontools restic jq; do dpkg -s $p >/dev/null 2>&1 || missing+=($p); done
 if [ ${#missing[@]} -gt 0 ]; then
   for s in prometheus prometheus-alertmanager prometheus-node-exporter smartmontools; do systemctl mask $s.service 2>/dev/null; done  # their defaults listen everywhere
   NEEDRESTART_SUSPEND=1 DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${missing[@]}"
 fi
 
-install -d -m 0755 /etc/cbgpu-ops /etc/cbgpu-ops/consoles /opt/cbgpu/ops
+install -d -m 0755 /etc/cbgpu-ops /etc/cbgpu-ops/consoles /opt/cbgpu/ops; install -d -m 0700 /var/lib/cbgpu-ops
 for f in "$here"/bin/*; do put "$f" "/opt/cbgpu/ops/$(basename "$f")" 0755; done
 for f in prometheus.yml rules.yml alertmanager.yml; do put "$here/etc/$f" /etc/cbgpu-ops/$f; done
 put "$here/consoles/cbgpu.html" /etc/cbgpu-ops/consoles/cbgpu.html
@@ -42,7 +42,8 @@ promtool check config /etc/cbgpu-ops/prometheus.yml >/dev/null; amtool check-con
 systemctl unmask prometheus.service prometheus-alertmanager.service prometheus-node-exporter.service
 systemctl daemon-reload; systemctl --machine=$user@.host --user daemon-reload  # limits take effect without a restart
 own=(prometheus-node-exporter prometheus-alertmanager prometheus cbgpu-collect cbgpu-alert-discord)
-systemctl enable "${own[@]}"
+timers=(); for f in "$here"/units/*.timer; do timers+=("$(basename "$f")"); done
+systemctl enable "${own[@]}" "${timers[@]}"
 # Only what changed: a restarted Alertmanager forgets which alerts still need their "resolved" message.
 again() { local s=$1 f; shift; for f in "$@"; do if [[ $changed == *"$f"* ]]; then systemctl restart "$s"; return; fi; done; }
 again prometheus-node-exporter default/prometheus-node-exporter prometheus-node-exporter.service.d
@@ -50,5 +51,5 @@ again prometheus-alertmanager default/prometheus-alertmanager prometheus-alertma
 again prometheus "default/prometheus " system/prometheus.service.d prometheus.yml rules.yml
 again cbgpu-collect collect.py cbgpu-collect.service
 again cbgpu-alert-discord alert-discord.py cbgpu-alert-discord.service
-systemctl start "${own[@]}"
+systemctl start "${own[@]}" "${timers[@]}"
 echo "changed:${changed:- nothing}"

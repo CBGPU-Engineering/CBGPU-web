@@ -31,3 +31,18 @@ tests:
       - eval_time: 93m
         alertname: ErrorBudgetBurn
         exp_alerts: [{exp_labels: {severity: warning, service: isaac}, exp_annotations: {summary: 'isaac 가용성 목표(99.5%)를 빠르게 소진 중', description: '최근 실패 비율 20.33%'}}]
+  - interval: 15s
+    input_series:
+      - {series: 'cbgpu_job_ok{job_name="isaac-check"}', values: '1x8 0x20'}
+      - {series: 'cbgpu_job_ok{job_name="scan"}', values: '1x40'}
+      - {series: 'cbgpu_vulnerabilities_fixable{where="host"}', values: '0x40'}
+      - {series: 'cbgpu_web_auto_restarts{unit="cbgpu-isaac-web"}', values: '0x8 1x20'}
+    alert_rule_test:
+      - {eval_time: 1m, alertname: JobFailed, exp_alerts: []}
+      - {eval_time: 5m, alertname: FixAvailable, exp_alerts: []}
+      - eval_time: 5m
+        alertname: JobFailed
+        exp_alerts: [{exp_labels: {severity: warning, job_name: isaac-check}, exp_annotations: {summary: '아이작심 자동 시험 실패: 공간을 열거나 학습할 수 없음'}}]
+      - eval_time: 5m
+        alertname: WebRestarted
+        exp_alerts: [{exp_labels: {severity: warning, unit: cbgpu-isaac-web}, exp_annotations: {summary: '응답이 없어 자동으로 재시작함: cbgpu-isaac-web', description: '최근 6시간 1회. 3회가 되면 더 재시작하지 않습니다.'}}]

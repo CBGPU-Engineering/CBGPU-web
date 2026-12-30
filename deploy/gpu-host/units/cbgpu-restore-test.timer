@@ -1,0 +1,8 @@
+[Unit]
+Description=Opens the newest backups to prove they work
+[Timer]
+OnCalendar=Sun *-*-* 19:00:00
+Persistent=yes
+AccuracySec=5s
+[Install]
+WantedBy=timers.target

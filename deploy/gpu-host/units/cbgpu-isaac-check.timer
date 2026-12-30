@@ -1,0 +1,8 @@
+[Unit]
+Description=Opens a trial Isaac Sim space and trains in it
+[Timer]
+OnCalendar=*-*-* 20:00:00
+Persistent=no
+AccuracySec=5s
+[Install]
+WantedBy=timers.target
