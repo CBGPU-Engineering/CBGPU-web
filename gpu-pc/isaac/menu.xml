@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<openbox_menu xmlns="http://openbox.org/3.4/menu">
+  <menu id="root-menu" label="CBGPU">
+    <item label="Isaac Sim 열기"><action name="Execute"><command>isaac-sim</command></action></item>
+    <item label="터미널"><action name="Execute"><command>xterm -fa Monospace -fs 11</command></action></item>
+  </menu>
+</openbox_menu>
