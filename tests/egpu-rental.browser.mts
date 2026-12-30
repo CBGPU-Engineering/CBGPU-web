@@ -55,12 +55,12 @@ try{for(const [width,theme,app]of[[1280,'light',false],[390,'dark',true],[320,'l
  await page.getByLabel('GPU 예약 선택').getByText('eGPU #1',{exact:true}).click();
  await page.getByText('노트북에 직접 연결하는 외장 GPU예요.').waitFor();
  assert.equal(await page.getByRole('button',{name:'3시간',exact:true}).count(),0);
- await page.getByRole('button',{name:'3일',exact:true}).click();
+ await page.getByRole('button',{name:'30일',exact:true}).click();
  await page.screenshot({path:`${output}/${width}-${theme}-booking.png`,fullPage:true});
  await page.getByRole('button',{name:'예약 신청하기',exact:true}).click();
  await page.getByText('예약 신청을 보냈어요').waitFor();
  assert.equal(inserted.length,1);assert.equal(inserted[0].gpu_id,6);assert.equal(inserted[0].status,'pending');
- assert.equal(Date.parse(String(inserted[0].end_time))-Date.parse(String(inserted[0].start_time)),3*86400000);
+ assert.equal(Date.parse(String(inserted[0].end_time))-Date.parse(String(inserted[0].start_time)),30*86400000);
  // Active loan: hand-over guidance instead of credentials, then return.
  await page.getByRole('button',{name:'대여 안내 보기',exact:true}).click();
  await page.getByRole('heading',{name:'대여 안내',exact:true}).waitFor();
