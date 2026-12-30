@@ -14,8 +14,10 @@ import { startOfWeek, endOfWeek, addWeeks, format, parseISO } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { CalendarDays, Lock, CheckCircle2, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { remoteGpuModel } from '@/lib/gpuCatalog';
 
-export default function WeeklyGPUCard({ id, name }: { id: number; name: string }) {
+export default function WeeklyGPUCard({ id }: { id: number }) {
+  const model = remoteGpuModel(id);
   const { showError } = useAlert();
   const { isApproved } = useAuth();
   const gpuPermission=useSchoolResourcePermission('gpu',isApproved);
@@ -191,11 +193,11 @@ export default function WeeklyGPUCard({ id, name }: { id: number; name: string }
       <CardHeader className="p-0 overflow-hidden relative">
         <div className="relative w-full h-32">
           <Image
-            src="/img/rtx5000.jpg"
-            alt="GPU"
+            src={model.image}
+            alt={`NVIDIA ${model.name}`}
             fill
             sizes="(max-width: 768px) 100vw, 400px"
-            className="object-cover"
+            className={model.image.endsWith('.png') ? 'object-contain p-2' : 'object-cover'}
           />
         </div>
         <div className="absolute top-2 right-2">
@@ -219,7 +221,7 @@ export default function WeeklyGPUCard({ id, name }: { id: number; name: string }
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-xl font-bold">GPU #{id}</h3>
-            <p className="text-xs text-muted-foreground font-semibold">{name}</p>
+            <p className="text-xs text-muted-foreground font-semibold">{model.name}</p>
           </div>
           <div className="flex flex-col items-end gap-1">
             <Badge variant="muted">주 단위 예약</Badge>

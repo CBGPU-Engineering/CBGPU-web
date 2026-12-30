@@ -4,7 +4,7 @@ import GpuReservationExtension from '@/components/gpu/GpuReservationExtension';
 import { useEffect, useState, useRef, Fragment } from 'react';
 import { supabase } from '@/lib/supabase';
 import { fetchGpuEndpoints, FALLBACK_GPU_ENDPOINTS, type GpuEndpoint } from '@/lib/gpuEndpoints';
-import { EGPU_ID, REMOTE_GPU_IDS, EGPU_NAME, gpuLabel, isPhysicalGpu } from '@/lib/gpuCatalog';
+import { EGPU_ID, REMOTE_GPU_IDS, SSH_GPU_IDS, remoteGpuModel, EGPU_NAME, gpuLabel, isPhysicalGpu } from '@/lib/gpuCatalog';
 import GPUCard from '@/components/GPUCard';
 import SchoolGpuResources, { type NodeGpu } from '@/components/schools/SchoolGpuResources';
 import { useSchoolScope } from '@/components/schools/SchoolScope';
@@ -57,7 +57,7 @@ function DashboardSession() {
   const [cancelTarget, setCancelTarget] = useState<{ id: string; status: string } | null>(null);
   const [endTarget, setEndTarget] = useState<string | null>(null);
   const [endpoints, setEndpoints] = useState<GpuEndpoint[]>(FALLBACK_GPU_ENDPOINTS);
-  const [gpuStatus, setGpuStatus] = useState<Record<number, 'online'|'offline'|'checking'|'unknown'>>({1:'checking',2:'checking',3:'checking'});
+  const [gpuStatus, setGpuStatus] = useState<Record<number, 'online'|'offline'|'checking'|'unknown'>>({1:'checking',2:'checking',3:'checking',4:'checking'});
   const [statusRefreshing, setStatusRefreshing] = useState(false);
   const statusRequest = useRef(0);
   const [statusCheckedAt, setStatusCheckedAt] = useState('');
@@ -145,7 +145,7 @@ function DashboardSession() {
 
   const gpus = endpoints.map(endpoint => ({
     id: endpoint.gpu_id,
-    name: "RTX5000",
+    name: remoteGpuModel(endpoint.gpu_id).name,
     username: `gpu${endpoint.gpu_id}`,
     jupyterhubUrl: endpoint.public_url,
   }));
@@ -255,12 +255,12 @@ function DashboardSession() {
       if (!res.ok) throw new Error('GPU status unavailable');
       const data = await res.json();
       if (!Array.isArray(data.gpus)) throw new Error('GPU status unavailable');
-      const map: Record<number, 'online'|'offline'|'unknown'> = {1:'unknown',2:'unknown',3:'unknown'};
-      for (const gpu of data.gpus) if ([1,2,3].includes(gpu.id) && ['online','offline'].includes(gpu.status)) map[gpu.id]=gpu.status;
+      const map: Record<number, 'online'|'offline'|'unknown'> = {1:'unknown',2:'unknown',3:'unknown',4:'unknown'};
+      for (const gpu of data.gpus) if (REMOTE_GPU_IDS.includes(gpu.id) && ['online','offline'].includes(gpu.status)) map[gpu.id]=gpu.status;
       if (request !== statusRequest.current) return;
       setGpuStatus(map);
       setStatusCheckedAt(typeof data.checkedAt==='string'?data.checkedAt:'');
-    } catch { if (request === statusRequest.current) { setGpuStatus({1:'unknown',2:'unknown',3:'unknown'});setStatusCheckedAt(''); } }
+    } catch { if (request === statusRequest.current) { setGpuStatus({1:'unknown',2:'unknown',3:'unknown',4:'unknown'});setStatusCheckedAt(''); } }
     finally { if (request === statusRequest.current) setStatusRefreshing(false); }
   };
 
@@ -302,9 +302,9 @@ function DashboardSession() {
     const map: Record<number, number> = {1:0,2:0,3:0,4:0};
     data.forEach((r: any) => {
       const h = (new Date(r.end_time).getTime() - new Date(r.start_time).getTime()) / 3600000;
-      if (r.gpu_id >= 1 && r.gpu_id <= 3) map[r.gpu_id] += h;
+      if (REMOTE_GPU_IDS.includes(r.gpu_id)) map[r.gpu_id] += h;
     });
-    setStatsData([1,2,3].map(id => ({ gpu_id: id, hours: Math.round(map[id] * 10) / 10 })));
+    setStatsData(REMOTE_GPU_IDS.map(id => ({ gpu_id: id, hours: Math.round(map[id] * 10) / 10 })));
   };
 
   // push 알림 체크
@@ -359,7 +359,7 @@ function DashboardSession() {
             <div className="h-1 w-20 bg-primary rounded-full"></div>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            {[1,2,3].map(id => {
+            {REMOTE_GPU_IDS.map(id => {
               const st = gpuStatus[id];
               return (
                 <ResourceStatus key={id} value={st||'unknown'} className="inline-flex items-center gap-1.5 px-2.5 py-2 bg-muted rounded-xl border border-border/40">
@@ -519,7 +519,7 @@ function DashboardSession() {
               ? <GPUCard key={1} id={1} name="RTX5000" />
               : isPhysicalGpu(selectedGpuId)
               ? <GPUCard key={selectedGpuId} id={selectedGpuId} name={EGPU_NAME} />
-              : <WeeklyGPUCard key={selectedGpuId} id={selectedGpuId} name="RTX5000" />}
+              : <WeeklyGPUCard key={selectedGpuId} id={selectedGpuId} />}
           </ResourcePanel>}
           {nodeSchoolId && <SchoolGpuResources schoolId={nodeSchoolId} tab={{ selectedId: selectedNodeId, bookingsSlot: nodeBookingsSlot, onGpus: setNodeGpus }} />}
         </div>
@@ -704,7 +704,7 @@ function DashboardSession() {
                               </Button>
                             )}
                           </div>
-                          <div className="flex flex-col gap-4 rounded-2xl border bg-background p-4">
+                          {SSH_GPU_IDS.includes(res.gpu_id) && <div className="flex flex-col gap-4 rounded-2xl border bg-background p-4">
                             <div>
                               <span className="text-sm font-semibold opacity-70">SSH</span>
                               <div className="flex items-center gap-2 mt-1 rounded-lg border bg-muted/30 pl-3 pr-1 min-h-11">
@@ -722,7 +722,7 @@ function DashboardSession() {
                             <Button asChild variant="outline" className="mt-auto w-full h-11 border text-sm font-semibold">
                               <a href="/profile#gpu-ssh-key">SSH 공개키 등록</a>
                             </Button>
-                          </div>
+                          </div>}
                         </div>
                         <Button
                           className="w-full font-semibold text-sm h-11 gap-2"
