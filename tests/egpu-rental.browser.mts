@@ -27,11 +27,15 @@ try{for(const [width,theme,app]of[[1280,'light',false],[390,'dark',true],[320,'l
   }
   if(u.pathname.startsWith('/backend/rest/v1/rpc/get_gpu_'))return json([{id:active,gpu_id:6,start_time:rows[0].start_time,end_time:rows[0].end_time}].filter(()=>request.postDataJSON()?.p_gpu_id==null));
   if(u.pathname.includes('/rpc/get_active_gpu_password')){passwords.push(request.postDataJSON().p_gpu_id);return json('synthetic')}
+  if(u.pathname==='/api/compute/schools/cbsh/gpu/resources')return json({items:['A','B'].map((name,index)=>({id:`33333333-3333-4333-8333-33333333333${index}`,node_id:active,school_id:'cbsh',name:'RTX 4500 Ada '+name,memory_total_mib:24570,state:'READY',reason:'',execution_enabled:true,execution_ready:true,transport_ready:true,sharing_enabled:false}))});
+  if(u.pathname==='/api/compute/schools/cbsh/gpu/reservations')return json({items:[]});
   if(u.pathname==='/api/gpu-status')return json({checkedAt:new Date().toISOString(),gpus:[1,2,3].map(id=>({id,status:'online'}))});
   if(!['GET','HEAD'].includes(request.method())&&!u.pathname.startsWith('/backend/auth/'))return route.abort();return route.continue();
  });
  const page=await context.newPage(),errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(origin+'/dashboard?mode=researcher'+(app?'&native=1':'&demo-frame=web'),{waitUntil:'domcontentloaded'});
+ // GPUs registered on the school's own node are reachable from the same tab.
+ const nodeGpus=page.getByRole('region',{name:'학교 서버 GPU',exact:true});await nodeGpus.getByRole('heading',{name:'RTX 4500 Ada A'}).waitFor();assert.equal(await nodeGpus.getByRole('button',{name:'예약하기',exact:true}).count(),2);
  // Booking: day presets only, stored through the existing reservation table as a pending request.
  await page.getByText('eGPU #6',{exact:true}).first().waitFor();
  await page.getByLabel('GPU 예약 선택').getByText('eGPU #6',{exact:true}).click();

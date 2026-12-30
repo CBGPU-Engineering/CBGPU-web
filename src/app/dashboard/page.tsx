@@ -6,6 +6,8 @@ import { supabase } from '@/lib/supabase';
 import { fetchGpuEndpoints, FALLBACK_GPU_ENDPOINTS, type GpuEndpoint } from '@/lib/gpuEndpoints';
 import { BOOKABLE_GPU_IDS, EGPU_ID, EGPU_NAME, gpuLabel, isPhysicalGpu } from '@/lib/gpuCatalog';
 import GPUCard from '@/components/GPUCard';
+import SchoolGpuResources from '@/components/schools/SchoolGpuResources';
+import { useSchoolScope } from '@/components/schools/SchoolScope';
 import WeeklyGPUCard from '@/components/WeeklyGPUCard';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/useAuth';
@@ -62,6 +64,8 @@ function DashboardSession() {
   const [statsData, setStatsData] = useState<{gpu_id: number; hours: number}[]>([]);
 
   // ── 캘린더 (구 /schedule 통합) ────────────────────────────────────────────
+  const { resource: schoolResource } = useSchoolScope();
+  const nodeSchoolId = schoolResource.status === 'ready' ? schoolResource.current?.school_id : undefined;
   const [selectedGpuId, setSelectedGpuId] = useState(1);
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [calendarReservations, setCalendarReservations] = useState<any[]>([]);
@@ -720,6 +724,8 @@ function DashboardSession() {
       </div>
       )}
       </section>
+
+      {nodeSchoolId && <SchoolGpuResources schoolId={nodeSchoolId} embedded />}
 
       <Dialog open={!!endTarget} onOpenChange={(open) => { if (!open) setEndTarget(null); }}>
         <DialogContent className="max-w-sm rounded-2xl">
