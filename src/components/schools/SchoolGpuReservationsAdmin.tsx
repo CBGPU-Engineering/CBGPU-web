@@ -6,7 +6,7 @@ import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {Dropdown} from '@/components/ui/dropdown';
 import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription,DialogFooter} from '@/components/ui/dialog';
-import {schoolGpuAdminRequest,schoolGpuTime,schoolGpuPeriod,schoolGpuStatus,schoolGpuFilters,schoolGpuActionLabels,canSchoolGpuAction,validateSchoolGpuPage,type SchoolGpuAction,type SchoolGpuAdminRow,type SchoolGpuAdminPage} from '@/lib/schoolGpuReservationsAdmin';
+import {schoolGpuRowLabel,schoolGpuAdminRequest,schoolGpuTime,schoolGpuPeriod,schoolGpuStatus,schoolGpuFilters,schoolGpuActionLabels,canSchoolGpuAction,validateSchoolGpuPage,type SchoolGpuAction,type SchoolGpuAdminRow,type SchoolGpuAdminPage} from '@/lib/schoolGpuReservationsAdmin';
 
 const filterLabels:Record<string,string>={all:'전체 상태',pending:'승인 대기',approved:'승인됨',rejected:'거절됨',reserved:'예약됨',cancelled:'취소됨',revoked:'이용 중지',active:'예약 시간 진행 중',upcoming:'시작 전',ended:'종료'};
 export default function SchoolGpuReservationsAdmin({schoolId}:{schoolId:string}){
@@ -32,7 +32,7 @@ function Reservations({schoolId,owner}:{schoolId:string;owner?:string}){
    if(!mounted.current||ticket!==generation.current)return;
    clockOffset.current=Date.parse(result.server_now)-Date.now();setNow(Date.parse(result.server_now));
    setRows(previous=>append?[...new Map([...previous,...result.items].map(row=>[row.source+':'+row.id,row])).values()]:result.items);setCursor(result.next_cursor);
-   setGpuLabels(previous=>({...previous,...Object.fromEntries(result.items.map(row=>[row.gpu_id,row.gpu_label]))}));
+   setGpuLabels(previous=>({...previous,...Object.fromEntries(result.items.map(row=>[row.gpu_id,schoolGpuRowLabel(row)]))}));
   }catch(e){if(mounted.current&&ticket===generation.current){setRows([]);setCursor(null);setReview(null);setError(e instanceof Error?e.message:'예약을 불러오지 못했어요. 다시 조회해 주세요.')}}
   finally{if(mounted.current&&ticket===generation.current){reading.current=false;setLoading(false)}}
  }
@@ -61,8 +61,8 @@ function Reservations({schoolId,owner}:{schoolId:string;owner?:string}){
   </form>
   {error&&<p role="alert" className="break-words text-sm text-destructive">{error}</p>}{notice&&<p role="status" className="text-sm">{notice}</p>}
   <p role="status" className="text-sm text-muted-foreground">{loading?'예약을 불러오는 중…':error?'조회 결과를 확인하지 못했어요. 새로고침해 주세요.':`${rows.length}건 조회${cursor?' · 이전 기록을 더 불러올 수 있어요.':' · 조회한 조건의 마지막 기록이에요.'}`}</p>
-  <div className="grid min-w-0 gap-4 xl:grid-cols-2">{rows.map(row=><article key={row.source+':'+row.id} className="min-w-0 space-y-3 rounded-xl border border-border bg-card p-4" aria-label={row.gpu_label+' 예약'}>
-   <div className="flex min-w-0 flex-wrap items-start justify-between gap-2"><div className="min-w-0"><h3 className="break-words text-base font-semibold">{row.owner.full_name||'이름 정보 없음'}</h3><p className="break-words text-sm text-muted-foreground">{row.owner.student_number||'학번 정보 없음'}</p></div><span className="break-words text-sm font-semibold">{row.gpu_label}</span></div>
+  <div className="grid min-w-0 gap-4 xl:grid-cols-2">{rows.map(row=><article key={row.source+':'+row.id} className="min-w-0 space-y-3 rounded-xl border border-border bg-card p-4" aria-label={schoolGpuRowLabel(row)+' 예약'}>
+   <div className="flex min-w-0 flex-wrap items-start justify-between gap-2"><div className="min-w-0"><h3 className="break-words text-base font-semibold">{row.owner.full_name||'이름 정보 없음'}</h3><p className="break-words text-sm text-muted-foreground">{row.owner.student_number||'학번 정보 없음'}</p></div><span className="break-words text-sm font-semibold">{schoolGpuRowLabel(row)}</span></div>
    <p className="flex flex-wrap gap-2"><span>{schoolGpuStatus(row.status)}</span><span className="text-muted-foreground">· {schoolGpuPeriod(row.start_time,row.end_time,now)}</span></p>
    <p className="break-words text-sm">{schoolGpuTime(row.start_time)} → {schoolGpuTime(row.end_time)}</p>
    <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">이용 목적 · {row.purpose||'입력된 목적 없음'}</p>
@@ -72,6 +72,6 @@ function Reservations({schoolId,owner}:{schoolId:string;owner?:string}){
   </article>)}</div>
   {!loading&&!error&&!rows.length&&<p className="py-6 text-sm text-muted-foreground">조건에 맞는 예약이 없어요. 검색어와 필터를 확인해 주세요.</p>}
   {cursor&&<Button type="button" variant="outline" className="min-h-11" disabled={loading||busy} onClick={()=>void load(true)}>이전 예약 불러오기</Button>}
-  <Dialog open={!!review} onOpenChange={open=>{if(!open&&!busy)setReview(null)}}><DialogContent><DialogHeader><DialogTitle>{review?schoolGpuActionLabels[review.action]+'할까요?':'예약 처리'}</DialogTitle><DialogDescription>{review?.row.gpu_label} · {review?.row.owner.full_name||'예약자'}님의 예약이에요. {review?.action==='approve'?'승인 후 예약 시간에 GPU를 이용할 수 있어요.':review?.action==='reject'?'예약을 거절해요. 기록은 보관돼요.':'예약 이용 권한이 종료되고 실행 중인 노트북이 중지될 수 있어요. 저장하지 않은 작업을 확인해 주세요. 기록은 보관돼요.'}</DialogDescription></DialogHeader><DialogFooter><Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={()=>setReview(null)}>돌아가기</Button><Button type="button" className="min-h-11" disabled={busy} onClick={()=>void confirmAction()}>{busy?'처리 중…':review?schoolGpuActionLabels[review.action]:'확인'}</Button></DialogFooter></DialogContent></Dialog>
+  <Dialog open={!!review} onOpenChange={open=>{if(!open&&!busy)setReview(null)}}><DialogContent><DialogHeader><DialogTitle>{review?schoolGpuActionLabels[review.action]+'할까요?':'예약 처리'}</DialogTitle><DialogDescription>{(review&&schoolGpuRowLabel(review.row))} · {review?.row.owner.full_name||'예약자'}님의 예약이에요. {review?.action==='approve'?'승인 후 예약 시간에 GPU를 이용할 수 있어요.':review?.action==='reject'?'예약을 거절해요. 기록은 보관돼요.':'예약 이용 권한이 종료되고 실행 중인 노트북이 중지될 수 있어요. 저장하지 않은 작업을 확인해 주세요. 기록은 보관돼요.'}</DialogDescription></DialogHeader><DialogFooter><Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={()=>setReview(null)}>돌아가기</Button><Button type="button" className="min-h-11" disabled={busy} onClick={()=>void confirmAction()}>{busy?'처리 중…':review?schoolGpuActionLabels[review.action]:'확인'}</Button></DialogFooter></DialogContent></Dialog>
  </section>;
 }

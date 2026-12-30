@@ -1,4 +1,5 @@
 'use client';
+import { BOOKABLE_GPU_IDS, gpuLabel } from '@/lib/gpuCatalog';
 import {useAdminLanguage} from '@/components/admin/admin-language';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {useRouter,useSearchParams} from 'next/navigation';
@@ -121,12 +122,12 @@ export default function MobileAdminPage(){
 
     <Input type="search" aria-label="GPU 예약 검색" value={gpuQuery} onChange={event=>setGpuQuery(event.target.value)} placeholder="이름, 학번, 이메일, GPU, 이용 목적" className="min-h-11"/>
     <div className="flex flex-wrap gap-2" aria-label="GPU 예약 상태">{gpuViews.map(view=><Button key={view.id} type="button" variant={gpuView===view.id?'default':'outline'} aria-pressed={gpuView===view.id} className="min-h-11" onClick={()=>setGpuView(view.id)}>{view.label}</Button>)}</div>
-    <label className="grid gap-1 text-sm"><span>GPU 번호</span><Dropdown aria-label="GPU 번호 필터" value={gpuFilter} onChange={event=>setGpuFilter(event.target.value)} className="w-full"><option value="all">모든 GPU</option>{[1,2,3].map(id=><option key={id} value={String(id)}>{t("GPU #")}{id}</option>)}</Dropdown></label>
+    <label className="grid gap-1 text-sm"><span>GPU 번호</span><Dropdown aria-label="GPU 번호 필터" value={gpuFilter} onChange={event=>setGpuFilter(event.target.value)} className="w-full"><option value="all">모든 GPU</option>{BOOKABLE_GPU_IDS.map(id=><option key={id} value={String(id)}>{gpuLabel(id)}</option>)}</Dropdown></label>
     <p role="status" className="text-sm text-muted-foreground">{loading?'새로 불러오는 중…':`조회 ${reservations.length}건 · 검색 결과 ${gpuHistory.length}건 · ${Math.min(visibleGpu,gpuHistory.length)}건 표시`}</p>
     {loadedAt&&<p className="text-xs text-muted-foreground">마지막 조회 · {fmt(loadedAt)}</p>}
    </div>
    {gpuHistory.length?gpuHistory.slice(0,visibleGpu).map(r=>{const reviewable=matchesAdminGpuView(r,'pending',now),clash=reviewable&&conflicts(r),ended=matchesAdminGpuView(r,'ended',now);return <article key={r.id} data-reservation-id={r.id} className="rounded-2xl border border-border bg-card p-4">
-    <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="break-words text-base font-semibold">{r.profiles?.full_name||'계정 정보 없음'}</p><p className="break-all text-sm text-muted-foreground">{r.profiles?.student_id||r.user_email||r.id}</p></div><span className="shrink-0 text-base font-semibold text-primary">{t("GPU #")}{r.gpu_id}</span></div>
+    <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="break-words text-base font-semibold">{r.profiles?.full_name||'계정 정보 없음'}</p><p className="break-all text-sm text-muted-foreground">{r.profiles?.student_id||r.user_email||r.id}</p></div><span className="shrink-0 text-base font-semibold text-primary">{gpuLabel(r.gpu_id)}</span></div>
     <div className="mt-2 flex flex-wrap gap-2 text-xs font-semibold"><span className="rounded-full bg-muted px-2.5 py-1">{statusLabel(r.status)}</span><span className="rounded-full bg-muted px-2.5 py-1">{ended?'종료':Date.parse(r.start_time)>now?'시작 전':'예약 시간 진행 중'}</span></div>
     <p className="mt-3 rounded-xl bg-muted/60 px-3 py-2 text-sm">{fmt(r.start_time)} → {fmt(r.end_time)}</p>
     <p className="mt-2 whitespace-pre-wrap break-words text-sm text-muted-foreground">이용 목적 · {r.purpose||'입력된 목적 없음'}</p>

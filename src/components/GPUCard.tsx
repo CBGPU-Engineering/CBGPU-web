@@ -14,6 +14,7 @@ import { format, isSameDay, parseISO, addDays, startOfDay, endOfDay } from 'date
 import { ko } from 'date-fns/locale';
 import { TimePicker } from '@/components/ui/time-picker';
 import { Zap } from 'lucide-react';
+import { gpuLabel, isPhysicalGpu } from '@/lib/gpuCatalog';
 
 const DURATION_PRESETS = [
   { label: '1시간', hours: 1 },
@@ -44,10 +45,14 @@ export default function GPUCard({ id, name }: { id: number; name: string }) {
   const { showAlert, showError } = useAlert();
   const { isApproved } = useAuth();
   const gpuPermission=useSchoolResourcePermission('gpu',isApproved);
+  const physical = isPhysicalGpu(id);
+  // Handing over hardware for a few hours is not practical, so lend it by the day.
+  const presets = physical ? DURATION_PRESETS.filter(p => p.hours >= 24) : DURATION_PRESETS;
+  const defaultHours = physical ? 24 : 3;
   const requestInProgress=useRef(false);
   const [selectedDate, setSelectedDate] = useState(() => startOfDay(new Date()));
   const [selectedTime, setSelectedTime] = useState(() => format(nowPlusBuffer(), 'HH:mm'));
-  const [durationHours, setDurationHours] = useState(3);
+  const [durationHours, setDurationHours] = useState(defaultHours);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [completedRequest, setCompletedRequest] = useState('');
   const [showSchedule, setShowSchedule] = useState(false);
@@ -133,8 +138,8 @@ export default function GPUCard({ id, name }: { id: number; name: string }) {
 
       if (error) throw error;
 
-      setCompletedRequest(`${format(start,'M월 d일 HH:mm')}부터 ${durationHours}시간 · 내 예약에서 처리 상태를 확인해 주세요.`);
-      setDurationHours(3);
+      setCompletedRequest(`${format(start,'M월 d일 HH:mm')}부터 ${durationHours >= 24 ? `${durationHours / 24}일` : `${durationHours}시간`} · 내 예약에서 처리 상태를 확인해 주세요.`);
+      setDurationHours(defaultHours);
       fetchApprovedReservations();
     } catch (error: any) {
       console.error('Reservation Error:', error);
@@ -174,7 +179,7 @@ export default function GPUCard({ id, name }: { id: number; name: string }) {
                 variant="secondary" 
                 size="xs" 
                 className="text-xs font-semibold h-6 bg-background/80 backdrop-blur-sm shadow-sm"
-                aria-expanded={showSchedule} aria-label={showSchedule?`GPU ${id} 예약 입력으로 돌아가기`:`GPU ${id} 예약 일정 보기`} onClick={() => setShowSchedule(!showSchedule)}
+                aria-expanded={showSchedule} aria-label={showSchedule?`${gpuLabel(id)} 예약 입력으로 돌아가기`:`${gpuLabel(id)} 예약 일정 보기`} onClick={() => setShowSchedule(!showSchedule)}
             >
                 {showSchedule ? "예약 현황 닫기" : "예약 현황 보기"}
             </Button>
@@ -184,13 +189,21 @@ export default function GPUCard({ id, name }: { id: number; name: string }) {
       <CardContent className="p-4 space-y-4 flex-grow">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-xl font-bold">GPU #{id}</h3>
+            <h3 className="text-xl font-bold">{gpuLabel(id)}</h3>
             <p className="text-xs text-muted-foreground font-semibold">{name}</p>
           </div>
           <div className="flex flex-col items-end">
-            <Badge variant="muted">시간 단위 예약</Badge>
+            <Badge variant="muted">{physical ? '직접 수령' : '시간 단위 예약'}</Badge>
           </div>
         </div>
+
+        {physical && (
+          <div className="space-y-1 rounded-xl border border-border bg-muted/30 p-3 text-sm text-muted-foreground">
+            <p className="font-semibold text-foreground">노트북에 직접 연결하는 외장 GPU예요.</p>
+            <p>Thunderbolt 3 이상 포트가 있는 Windows·Linux 노트북에서 쓸 수 있어요. 일반 USB-C 포트와 Mac은 지원하지 않아요.</p>
+            <p>승인되면 GPU 관리자에게 장비를 받고, 종료 시각까지 돌려주세요.</p>
+          </div>
+        )}
 
         {showSchedule ? (
           <div className="space-y-4 animate-in fade-in slide-in-from-top-1 duration-300">
@@ -277,9 +290,9 @@ export default function GPUCard({ id, name }: { id: number; name: string }) {
             </div>
 
             <div>
-              <label className="text-xs font-bold text-muted-foreground ml-1">사용 시간 <span className="text-primary/60 normal-case">(최대 7일)</span></label>
+              <label className="text-xs font-bold text-muted-foreground ml-1">{physical ? '대여 기간' : '사용 시간'} <span className="text-primary/60 normal-case">(최대 7일)</span></label>
               <div className="grid grid-cols-4 gap-1.5 mt-1.5">
-                {DURATION_PRESETS.map((p) => (
+                {presets.map((p) => (
                   <button
                     key={p.hours}
                     type="button"

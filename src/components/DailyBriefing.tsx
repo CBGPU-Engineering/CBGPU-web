@@ -2,6 +2,7 @@
 import{useSchoolScope}from'@/components/schools/SchoolScope';
 import{fetchSchoolMeal}from'@/lib/mealClient';
 
+import { gpuLabel } from '@/lib/gpuCatalog';
 import { useEffect, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { useCachedAi } from '@/lib/useCachedAi';
@@ -99,7 +100,7 @@ function DailyBriefingContent() {
         const r = data?.[0];
         if (!r) { setGpuStatus(null); return; }
         const label = r.status === 'approved' ? '예약됨' : '승인 대기 중';
-        setGpuStatus(`GPU #${r.gpu_id} · ${fmtTime(r.start_time)}~${fmtTime(r.end_time)} ${label}`);
+        setGpuStatus(`${gpuLabel(r.gpu_id)} · ${fmtTime(r.start_time)}~${fmtTime(r.end_time)} ${label}`);
       });
   }, [user]);
 
